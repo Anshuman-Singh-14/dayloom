@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dayloom"
-version = "0.0.1"
+version = "0.1.0"
 description = "A personal planner for Windows with an assistant called Nozick"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -28,6 +28,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=9,<10", "httpx2>=2.18,<3"]
+exe = ["pyinstaller>=6.22,<7"]
 
 # Hatchling refuses GitHub URL dependencies unless we opt in.
 [tool.hatch.metadata]

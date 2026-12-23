@@ -5,7 +5,7 @@ A personal planner for Windows, with an assistant called Nozick.
 Type a sentence such as "dbms lab tomorrow 4 pm, remind me 30 min before". Dayloom saves it
 as a task and shows a Windows popup on time.
 
-**Status:** a walking skeleton. Tasks can't be edited or deleted yet. The full plan is in
+**Status:** an early version. Tasks can't be edited or deleted yet. The full plan is in
 [docs/PLAN.md](docs/PLAN.md).
 
 ## How it fits together
@@ -20,7 +20,15 @@ as a task and shows a Windows popup on time.
 The three modules never import dayloom or each other. Dayloom pins each one to a
 version tag on GitHub. Each module's README documents its format.
 
-## Run it
+## Install it
+
+Download `Dayloom.exe` from the [latest release](https://github.com/Anshuman-Singh-14/dayloom/releases/latest)
+and double-click it. It needs 64-bit Windows 11. There is nothing to install.
+
+Windows may warn that the publisher is unknown, because the exe isn't signed. Errors are
+written to `%LOCALAPPDATA%\Dayloom\dayloom.log`.
+
+## Run it from the code
 
 Build the page once, and again whenever `frontend/` changes. This needs Node.js.
 
@@ -82,6 +90,13 @@ python -m pytest dayloom
 ```
 
 The page has its own tests: run `npm test` in `frontend`.
+
+To make `dist/Dayloom.exe`, build the page, then:
+
+```
+python -m pip install "pyinstaller>=6.22,<7"
+python dayloom/build_exe.py
+```
 
 The order matters. The first command downloads the pinned modules from GitHub; the
 second replaces them with your local copies. If you reinstall dayloom later, run the
