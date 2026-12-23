@@ -1,0 +1,30 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dayloom"
+version = "0.0.1"
+description = "A personal planner for Windows with an assistant called Nozick"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Anshuman Singh" }]
+# Always pin these to GitHub tags. The bare names belong, or could belong, to
+# other people's projects on PyPI.
+dependencies = [
+    "switchboard @ git+https://github.com/Anshuman-Singh-14/switchboard.git@v0.0.1",
+    "pingpost @ git+https://github.com/Anshuman-Singh-14/pingpost.git@v0.0.1",
+    "earshot @ git+https://github.com/Anshuman-Singh-14/earshot.git@v0.0.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9,<10"]
+
+# Hatchling refuses GitHub URL dependencies unless we opt in.
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
