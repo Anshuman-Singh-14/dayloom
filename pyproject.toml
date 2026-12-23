@@ -15,6 +15,9 @@ dependencies = [
     "fastapi>=0.168,<1",
     "uvicorn>=0.58,<1",
     "pydantic>=2.14,<3",
+    "pywebview>=6.2,<7",
+    "pystray>=0.19.5,<1",
+    "pillow>=12",
     "tzdata",  # Windows has no timezone database of its own
     # Always pin these to GitHub tags. The bare names belong, or could belong, to
     # other people's projects on PyPI.

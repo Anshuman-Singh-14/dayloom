@@ -85,3 +85,15 @@ def test_running_app_fires_a_due_reminder(client, shown):
         time.sleep(0.02)
 
     assert [(r.title, r.missed) for r in shown] == [("dbms lab", False)]
+
+
+def test_serves_the_page_without_hiding_the_api(tmp_path):
+    (tmp_path / "index.html").write_text("the page")
+    (tmp_path / "app.js").write_text("")
+    store = Store(tmp_path / "dayloom.db")
+    app = create_app(store, ReminderChecker(store, print), web_folder=tmp_path)
+
+    with TestClient(app, base_url=US) as client:
+        assert client.get("/").text == "the page"
+        assert client.get("/app.js").headers["content-type"].startswith("text/javascript")
+        assert client.get("/api/tasks").json() == []

@@ -2,9 +2,9 @@
 
 A personal planner for Windows, with an assistant called Nozick.
 
-**Status:** the backend works: it stores tasks and fires reminders. There is no window
-yet, and reminders are printed instead of shown as popups. The full plan is in
-[docs/PLAN.md](docs/PLAN.md).
+**Status:** the window, tray icon, task list and reminder checker work. What you type is
+saved as a plain title, and reminders are printed instead of shown as popups. The full
+plan is in [docs/PLAN.md](docs/PLAN.md).
 
 ## How it fits together
 
@@ -18,13 +18,28 @@ yet, and reminders are printed instead of shown as popups. The full plan is in
 The three modules never import dayloom or each other. Dayloom pins each one to a
 version tag on GitHub. Each module's README documents its format.
 
-## Run the backend
+## Run it
+
+Build the page once, and again whenever `frontend/` changes. This needs Node.js.
+
+```
+cd frontend
+npm install
+npm run build
+```
+
+Then start the app:
 
 ```
 python -m dayloom
 ```
 
-Then open http://127.0.0.1:8765/docs to try the API in a browser. Stop it with Ctrl+C.
+Closing the window hides it to the tray and reminders keep working. Click the tray icon to
+open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
+
+## API
+
+While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser.
 
 | Request | What it does |
 |---|---|
@@ -55,6 +70,8 @@ python -m pip install -e "./dayloom[dev]"
 python -m pip install -e ./switchboard -e ./pingpost -e ./earshot
 python -m pytest dayloom
 ```
+
+The page has its own tests: run `npm test` in `frontend`.
 
 The order matters. The first command downloads the pinned modules from GitHub; the
 second replaces them with your local copies. If you reinstall dayloom later, run the

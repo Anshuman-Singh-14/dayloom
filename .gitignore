@@ -18,3 +18,7 @@ dist/
 
 # Frontend
 node_modules/
+
+# Built from frontend/ by "npm run build"
+src/dayloom/web/
+*.tsbuildinfo

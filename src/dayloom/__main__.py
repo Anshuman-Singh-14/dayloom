@@ -1,14 +1,16 @@
-"""Run the backend: python -m dayloom"""
+"""Run the app: python -m dayloom"""
 
 import os
+import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import uvicorn
-
-from dayloom.api import HOST, PORT, create_app
+from dayloom import single_copy
+from dayloom.api import WEB_FOLDER, create_app
+from dayloom.desktop import run_window
 from dayloom.models import DueReminder
 from dayloom.reminders import ReminderChecker
+from dayloom.server import running
 from dayloom.store import Store
 
 DISPLAY_TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -28,9 +30,18 @@ def print_reminder(reminder: DueReminder) -> None:
 
 
 def main() -> None:
-    store = Store(data_folder() / "dayloom.db")
-    app = create_app(store, ReminderChecker(store, print_reminder))
-    uvicorn.run(app, host=HOST, port=PORT)
+    if not (WEB_FOLDER / "index.html").exists():
+        sys.exit('The page is not built yet. Run "npm install" and "npm run build" in frontend.')
+    folder = data_folder()
+    try:
+        only_copy = single_copy.lock(folder / "dayloom.lock")
+    except single_copy.AlreadyRunning:
+        sys.exit("Dayloom is already running. Look for its icon in the tray.")
+
+    with only_copy:
+        store = Store(folder / "dayloom.db")
+        with running(create_app(store, ReminderChecker(store, print_reminder))) as url:
+            run_window(url)
 
 
 if __name__ == "__main__":

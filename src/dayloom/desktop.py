@@ -1,0 +1,75 @@
+"""The window and its tray icon."""
+
+import ctypes
+
+import pystray
+import webview
+from PIL import Image, ImageDraw
+
+SM_SHUTTINGDOWN = 0x2000
+
+
+def windows_is_shutting_down() -> bool:
+    return bool(ctypes.windll.user32.GetSystemMetrics(SM_SHUTTINGDOWN))
+
+
+class TrayWindow:
+    """A window that hides when closed. Only quit() really closes it."""
+
+    def __init__(self, window: webview.Window) -> None:
+        self._window = window
+        self._quitting = False
+        self._minimized = False
+        window.events.closing += self._on_closing
+        window.events.minimized += lambda: self._set_minimized(True)
+        window.events.restored += lambda: self._set_minimized(False)
+        window.events.maximized += lambda: self._set_minimized(False)
+
+    def show(self) -> None:
+        self._window.show()
+        if self._minimized:
+            self._window.restore()
+
+    def quit(self) -> None:
+        self._quitting = True
+        self._window.destroy()
+
+    def _on_closing(self) -> bool:
+        """pywebview keeps the window open when this returns False."""
+        # Refusing to close while Windows shuts down would hold up the shutdown.
+        if self._quitting or windows_is_shutting_down():
+            return True
+        self._window.hide()
+        return False
+
+    def _set_minimized(self, value: bool) -> None:
+        self._minimized = value
+
+
+def draw_icon() -> Image.Image:
+    """A sun over a horizon, drawn here so there is no image file to ship."""
+    image = Image.new("RGBA", (64, 64))
+    draw = ImageDraw.Draw(image)
+    draw.rounded_rectangle((0, 0, 63, 63), radius=14, fill="#1f6f5c")
+    draw.pieslice((14, 18, 50, 54), 180, 360, fill="#ffd479")
+    draw.rectangle((10, 40, 54, 44), fill="#ffffff")
+    return image
+
+
+def run_window(url: str) -> None:
+    """Show the window and tray icon. Returns when the user picks Quit."""
+    window = TrayWindow(webview.create_window("Dayloom", url, width=720, height=560, text_select=True))
+    icon = pystray.Icon(
+        "dayloom",
+        draw_icon(),
+        "Dayloom",
+        menu=pystray.Menu(
+            pystray.MenuItem("Open", lambda: window.show(), default=True),  # also a left click
+            pystray.MenuItem("Quit", lambda: window.quit()),
+        ),
+    )
+    icon.run_detached()
+    try:
+        webview.start()  # blocks until the window is really closed
+    finally:
+        icon.stop()
