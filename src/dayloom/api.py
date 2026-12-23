@@ -4,10 +4,13 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, Request, Response
+from earshot import Utterance
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
+from dayloom.commands import CommandProblem, CommandResult, run_command
 from dayloom.models import NewTask, Task
 from dayloom.reminders import ReminderChecker
 from dayloom.store import Store
@@ -18,6 +21,10 @@ WEB_FOLDER = Path(__file__).parent / "web"  # made by "npm run build"
 
 # Some Windows programs register .js as plain text, and browsers refuse to run that.
 mimetypes.add_type("text/javascript", ".js")
+
+
+class Command(BaseModel):
+    text: str
 
 
 def create_app(store: Store, checker: ReminderChecker, web_folder: Path = WEB_FOLDER) -> FastAPI:
@@ -50,6 +57,14 @@ def create_app(store: Store, checker: ReminderChecker, web_folder: Path = WEB_FO
     @app.post("/api/tasks", status_code=201)
     def add_task(new: NewTask) -> Task:
         return store.add_task(new, datetime.now(UTC))
+
+    @app.post("/api/commands", status_code=201)
+    def command(new: Command) -> CommandResult:
+        utterance = Utterance(text=new.text, source="typed", timestamp=datetime.now(UTC))
+        try:
+            return run_command(utterance, store)
+        except CommandProblem as problem:
+            raise HTTPException(422, str(problem)) from None
 
     # Last, because "/" matches every address the endpoints above did not.
     # check_dir=False lets the backend run, and be tested, before the page is built.

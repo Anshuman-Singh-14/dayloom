@@ -97,3 +97,12 @@ def test_serves_the_page_without_hiding_the_api(tmp_path):
         assert client.get("/").text == "the page"
         assert client.get("/app.js").headers["content-type"].startswith("text/javascript")
         assert client.get("/api/tasks").json() == []
+
+
+def test_command_box(client):
+    good = client.post("/api/commands", json={"text": "dbms lab tomorrow 4 pm"})
+    assert (good.status_code, good.json()["sure"]) == (201, True)
+    assert client.get("/api/tasks").json() == [good.json()["task"]]
+
+    bad = client.post("/api/commands", json={"text": "report tomorrow, remind me 1 hour before"})
+    assert (bad.status_code, "Add a time" in bad.json()["detail"]) == (422, True)

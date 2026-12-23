@@ -6,20 +6,26 @@ export type Task = {
   has_time: boolean
 }
 
-async function request<T>(options?: RequestInit): Promise<T> {
-  const response = await fetch('/api/tasks', options)
-  if (!response.ok) throw new Error(`Dayloom answered with error ${response.status}`)
-  return response.json()
+// sure is false when Dayloom had to guess part of the sentence.
+export type CommandResult = { task: Task; sure: boolean }
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(path, options)
+  const body = await response.json().catch(() => null)
+  if (response.ok) return body
+  // The backend explains problems with a sentence in "detail".
+  const reason = typeof body?.detail === 'string' ? body.detail : `Error ${response.status}`
+  throw new Error(reason)
 }
 
 export function listTasks(): Promise<Task[]> {
-  return request()
+  return request('/api/tasks')
 }
 
-export function addTask(title: string): Promise<Task> {
-  return request({
+export function sendCommand(text: string): Promise<CommandResult> {
+  return request('/api/commands', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title }),
+    body: JSON.stringify({ text }),
   })
 }

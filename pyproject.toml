@@ -21,8 +21,8 @@ dependencies = [
     "tzdata",  # Windows has no timezone database of its own
     # Always pin these to GitHub tags. The bare names belong, or could belong, to
     # other people's projects on PyPI.
-    "switchboard @ git+https://github.com/Anshuman-Singh-14/switchboard.git@v0.0.1",
-    "pingpost @ git+https://github.com/Anshuman-Singh-14/pingpost.git@v0.0.1",
+    "switchboard @ git+https://github.com/Anshuman-Singh-14/switchboard.git@v0.1.0",
+    "pingpost @ git+https://github.com/Anshuman-Singh-14/pingpost.git@v0.1.0",
     "earshot @ git+https://github.com/Anshuman-Singh-14/earshot.git@v0.0.1",
 ]
 

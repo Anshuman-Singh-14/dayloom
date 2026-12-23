@@ -2,9 +2,11 @@
 
 A personal planner for Windows, with an assistant called Nozick.
 
-**Status:** the window, tray icon, task list and reminder checker work. What you type is
-saved as a plain title, and reminders are printed instead of shown as popups. The full
-plan is in [docs/PLAN.md](docs/PLAN.md).
+Type a sentence such as "dbms lab tomorrow 4 pm, remind me 30 min before". Dayloom saves it
+as a task and shows a Windows popup on time.
+
+**Status:** a walking skeleton. Tasks can't be edited or deleted yet. The full plan is in
+[docs/PLAN.md](docs/PLAN.md).
 
 ## How it fits together
 
@@ -44,12 +46,15 @@ While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser
 | Request | What it does |
 |---|---|
 | `GET /api/tasks` | Lists tasks, soonest first |
+| `POST /api/commands` | Understands a sentence, `{"text": "..."}`, and adds the task. `sure` is false when it had to guess |
 | `POST /api/tasks` | Adds a task. The fields match switchboard's `ActionResult` |
 
 The API listens on 127.0.0.1 only and refuses requests from other websites.
 
 ## How reminders work
 
+- Reminders are Windows popups. During Do Not Disturb they may go straight to the
+  notification centre (Win+N).
 - Tasks and reminders live in `%LOCALAPPDATA%\Dayloom\dayloom.db`. Set
   `DAYLOOM_DATA_DIR` to use another folder while developing.
 - Every 5 seconds the app asks the database which reminders are due. No timers are kept

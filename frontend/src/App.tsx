@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
-import { addTask, listTasks, type Task } from './api.ts'
+import { listTasks, sendCommand, type Task } from './api.ts'
 import { formatDue } from './formatDue.ts'
 
 export default function App() {
@@ -7,6 +7,7 @@ export default function App() {
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [guess, setGuess] = useState<Task | null>(null) // a task to double-check
 
   async function reload() {
     setTasks(await listTasks())
@@ -21,12 +22,14 @@ export default function App() {
     if (!text.trim() || saving) return
     setSaving(true)
     setError('')
+    setGuess(null)
     try {
-      await addTask(text)
+      const { task, sure } = await sendCommand(text)
       setText('')
+      if (!sure) setGuess(task)
       await reload()
     } catch (problem) {
-      setError(`Couldn't save that. ${(problem as Error).message}`)
+      setError((problem as Error).message)
     } finally {
       setSaving(false)
     }
@@ -39,13 +42,18 @@ export default function App() {
         <input
           autoFocus
           aria-label="New task"
-          placeholder="What do you need to do?"
+          placeholder="dbms lab tomorrow 4 pm, remind me 30 min before"
           value={text}
           onChange={(event) => setText(event.target.value)}
         />
         <button disabled={saving || !text.trim()}>Add</button>
       </form>
       {error && <p role="alert">{error}</p>}
+      {guess && (
+        <p role="status">
+          I had to guess. Is this right? {guess.title}, {formatDue(guess)}
+        </p>
+      )}
       {tasks?.length === 0 && <p className="empty">Nothing planned yet.</p>}
       <ul>
         {tasks?.map((task) => (
