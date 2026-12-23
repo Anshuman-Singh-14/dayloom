@@ -18,6 +18,21 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   throw new Error(reason)
 }
 
+// transparency and tint go from 0 to 100.
+export type Settings = { translucent: boolean; transparency: number; tint: number }
+
+export function getSettings(): Promise<Settings> {
+  return request('/api/settings')
+}
+
+export function saveSettings(settings: Settings): Promise<Settings> {
+  return request('/api/settings', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(settings),
+  })
+}
+
 export function listTasks(): Promise<Task[]> {
   return request('/api/tasks')
 }

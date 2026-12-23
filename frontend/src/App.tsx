@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { listTasks, sendCommand, type Task } from './api.ts'
 import { formatDue } from './formatDue.ts'
+import { TitleBar } from './TitleBar.tsx'
 
 export default function App() {
   const [tasks, setTasks] = useState<Task[] | null>(null) // null until loaded
@@ -36,33 +37,35 @@ export default function App() {
   }
 
   return (
-    <main>
-      <h1>Dayloom</h1>
-      <form onSubmit={submit}>
-        <input
-          autoFocus
-          aria-label="New task"
-          placeholder="dbms lab tomorrow 4 pm, remind me 30 min before"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <button disabled={saving || !text.trim()}>Add</button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      {guess && (
-        <p role="status">
-          I had to guess. Is this right? {guess.title}, {formatDue(guess)}
-        </p>
-      )}
-      {tasks?.length === 0 && <p className="empty">Nothing planned yet.</p>}
-      <ul>
-        {tasks?.map((task) => (
-          <li key={task.id}>
-            <span className="title">{task.title}</span>
-            <span className="due">{formatDue(task)}</span>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <>
+      <TitleBar />
+      <main>
+        <form onSubmit={submit}>
+          <input
+            autoFocus
+            aria-label="New task"
+            placeholder="dbms lab tomorrow 4 pm, remind me 30 min before"
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <button disabled={saving || !text.trim()}>Add</button>
+        </form>
+        {error && <p role="alert">{error}</p>}
+        {guess && (
+          <p role="status">
+            I had to guess. Is this right? {guess.title}, {formatDue(guess)}
+          </p>
+        )}
+        {tasks?.length === 0 && <p className="empty">Nothing planned yet.</p>}
+        <ul>
+          {tasks?.map((task) => (
+            <li key={task.id}>
+              <span className="title">{task.title}</span>
+              <span className="due">{formatDue(task)}</span>
+            </li>
+          ))}
+        </ul>
+      </main>
+    </>
   )
 }

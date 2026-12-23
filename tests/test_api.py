@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
 from dayloom.reminders import ReminderChecker
+from dayloom.settings import SettingsFile
 from dayloom.store import Store
 
 US = "http://127.0.0.1:8765"
@@ -25,7 +26,8 @@ def shown():
 @pytest.fixture
 def client(tmp_path, shown):
     store = Store(tmp_path / "dayloom.db")
-    app = create_app(store, ReminderChecker(store, shown.append, every_seconds=0.02))
+    checker = ReminderChecker(store, shown.append, every_seconds=0.02)
+    app = create_app(store, checker, SettingsFile(tmp_path / "settings.json"))
     with TestClient(app, base_url=US) as client:
         yield client
 
@@ -91,7 +93,8 @@ def test_serves_the_page_without_hiding_the_api(tmp_path):
     (tmp_path / "index.html").write_text("the page")
     (tmp_path / "app.js").write_text("")
     store = Store(tmp_path / "dayloom.db")
-    app = create_app(store, ReminderChecker(store, print), web_folder=tmp_path)
+    settings = SettingsFile(tmp_path / "settings.json")
+    app = create_app(store, ReminderChecker(store, print), settings, web_folder=tmp_path)
 
     with TestClient(app, base_url=US) as client:
         assert client.get("/").text == "the page"
@@ -106,3 +109,13 @@ def test_command_box(client):
 
     bad = client.post("/api/commands", json={"text": "report tomorrow, remind me 1 hour before"})
     assert (bad.status_code, "Add a time" in bad.json()["detail"]) == (422, True)
+
+
+def test_settings_can_be_read_and_changed(client):
+    assert client.get("/api/settings").json()["translucent"] is False
+    new = {"translucent": True, "transparency": 100, "tint": 0}
+
+    assert client.put("/api/settings", json=new).status_code == 200
+    assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422
+
+    assert client.get("/api/settings").json() == new

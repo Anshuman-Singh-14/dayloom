@@ -1,30 +1,69 @@
 :root {
   color-scheme: light dark;
-  --page: light-dark(#f6f5f1, #1b1d1f);
-  --card: light-dark(#ffffff, #26292c);
-  --text: light-dark(#22282b, #eceae4);
-  --quiet: light-dark(#5f686c, #a3aaad);
-  --line: light-dark(#dcdad2, #3a3e42);
-  --accent: light-dark(#1f6f5c, #6cc3aa);
-  --on-accent: light-dark(#ffffff, #10201b);
-  --error: light-dark(#a32a1c, #ff9b8c);
+  --base: light-dark(#f6f2fc, #140c24);
+  --line: light-dark(#ded3ef, #3b2b5c);
+  --card: light-dark(#ffffff, #21163a);
+  --text: light-dark(#261a3a, #f1eafd);
+  --quiet: light-dark(#65587f, #b5a6d3);
+  --accent: light-dark(#7a2bd6, #b26bff);
+  --glow: light-dark(#d53fb8, #ff4fb8);
+  --on-accent: light-dark(#ffffff, #1a0733);
+  --error: light-dark(#a32a1c, #ff9bab);
   font: 16px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
   color: var(--text);
-  background: var(--page);
+  background: var(--base);
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; }
-main { max-width: 640px; margin: 0 auto; padding: 24px 20px 40px; }
-h1 { margin: 0 0 16px; font-size: 22px; font-weight: 600; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+#root { display: contents; }
+main { flex: 1; overflow-y: auto; width: 100%; max-width: 680px; margin: 0 auto; padding: 12px 20px 32px; }
+
+/* Our own title bar. "app-region: drag" makes it move the window. */
+header { flex: none; display: flex; align-items: center; height: 40px; padding-left: 14px; app-region: drag; }
+header button { app-region: no-drag; }
+.logo { width: 18px; height: 18px; margin-right: 9px; }
+h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
+.window-button { width: 46px; height: 100%; padding: 0; color: var(--text); background: none; border-radius: 0; }
+.window-button:hover { background: light-dark(#0000001a, #ffffff24); }
+.window-button.close:hover { color: #ffffff; background: #c42b1c; }
+.window-button:focus-visible { outline-offset: -3px; }
+
+.quiet-button { margin-right: 6px; padding: 4px 10px; color: var(--quiet); background: none; font-weight: 400; font-size: 14px; }
+.quiet-button:hover { color: var(--text); }
+.settings-corner { position: relative; }
+.settings {
+  position: absolute;
+  top: 100%;
+  right: 6px;
+  z-index: 1;
+  width: 270px;
+  margin-top: 6px;
+  padding: 14px 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px #0004;
+  font-size: 15px;
+  app-region: no-drag;
+}
+.settings label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.settings input { flex: none; margin: 0; padding: 0; accent-color: var(--accent); }
+.settings [type='checkbox'] { width: 18px; height: 18px; }
+.settings .slider { flex-wrap: wrap; gap: 2px; margin-top: 12px; }
+.settings output { color: var(--quiet); font-variant-numeric: tabular-nums; }
+.settings [type='range'] { width: 100%; }
+.settings p { margin: 10px 0 0; font-size: 14px; }
 
 form { display: flex; gap: 8px; }
 input, button { font: inherit; border-radius: 8px; padding: 10px 14px; }
-input { flex: 1; min-width: 0; color: inherit; background: var(--card); border: 1px solid var(--line); }
+form input { flex: 1; min-width: 0; color: inherit; background: var(--card); border: 1px solid var(--line); }
+::placeholder { color: var(--quiet); opacity: 0.8; }
 button { color: var(--on-accent); background: var(--accent); border: 0; font-weight: 600; }
 button:disabled { opacity: 0.5; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+ul:empty { display: none; }
 ul { list-style: none; margin: 20px 0 0; padding: 0; }
 li {
   display: flex;
@@ -38,3 +77,41 @@ li {
 .empty { color: var(--quiet); }
 [role='alert'] { color: var(--error); }
 [role='status'] { padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+
+/* Glass look, used when "Translucent window" is on. Windows blurs the desktop behind the
+   window. SettingsPanel.tsx sets --transparency (0% to 100%) and --tint (0 to 1). */
+:root.translucent {
+  --card: light-dark(#ffffff59, #0000002e);
+  --quiet: light-dark(#43375c, #dcd0f2);
+  --line: light-dark(#0000001c, #ffffff1f);
+  --edge: light-dark(#ffffffd9, #ffffff42);
+  background: color-mix(in srgb, var(--base) calc(100% - var(--transparency)), transparent);
+}
+
+/* The tint, over the whole window including the title bar. */
+.translucent body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  opacity: var(--tint);
+  background:
+    radial-gradient(circle at 8% 30%, color-mix(in srgb, var(--accent) 60%, transparent), transparent 55%),
+    radial-gradient(circle at 95% 95%, color-mix(in srgb, var(--glow) 55%, transparent), transparent 50%),
+    color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* A pane of glass: barely filled, brighter where light would catch it. */
+.translucent :is(form, ul, .empty, .settings, [role='status']) {
+  background: linear-gradient(135deg, light-dark(#ffffff70, #ffffff1f), light-dark(#ffffff2e, #ffffff0a) 60%);
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 var(--edge), 0 8px 24px light-dark(#00000012, #00000029);
+  backdrop-filter: blur(24px) saturate(1.5);
+}
+.translucent form { padding: 10px; }
+.translucent ul { padding: 4px 18px; }
+.translucent li:last-child { border-bottom: 0; }
+.translucent .empty { padding: 14px 18px; }
+/* The task list shows behind this one, so it needs thicker glass. */
+.translucent .settings { background: color-mix(in srgb, var(--base) 90%, transparent); }

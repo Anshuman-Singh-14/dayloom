@@ -39,6 +39,10 @@ python -m dayloom
 Closing the window hides it to the tray and reminders keep working. Click the tray icon to
 open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
 
+Settings has a **Translucent window** switch, with sliders for transparency and tint. It
+needs Windows 11 22H2 or newer. Windows fixes the blur strength, so there is no slider for it.
+The choices are saved in `settings.json` next to the database.
+
 ## API
 
 While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser.
@@ -48,6 +52,7 @@ While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser
 | `GET /api/tasks` | Lists tasks, soonest first |
 | `POST /api/commands` | Understands a sentence, `{"text": "..."}`, and adds the task. `sure` is false when it had to guess |
 | `POST /api/tasks` | Adds a task. The fields match switchboard's `ActionResult` |
+| `GET` or `PUT /api/settings` | Reads or changes the settings |
 
 The API listens on 127.0.0.1 only and refuses requests from other websites.
 

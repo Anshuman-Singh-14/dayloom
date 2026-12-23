@@ -7,7 +7,9 @@ import pystray
 import webview
 from PIL import Image, ImageDraw
 
-from dayloom import title_bar
+from dayloom.appearance import Appearance
+from dayloom.frame import WindowButtons
+from dayloom.settings import SettingsFile
 
 SM_SHUTTINGDOWN = 0x2000
 
@@ -53,16 +55,20 @@ def draw_icon() -> Image.Image:
     """A sun over a horizon, drawn here so there is no image file to ship."""
     image = Image.new("RGBA", (64, 64))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((0, 0, 63, 63), radius=14, fill="#1f6f5c")
-    draw.pieslice((14, 18, 50, 54), 180, 360, fill="#ffd479")
-    draw.rectangle((10, 40, 54, 44), fill="#ffffff")
+    draw.rounded_rectangle((0, 0, 63, 63), radius=14, fill="#2a1248")
+    draw.pieslice((14, 18, 50, 54), 180, 360, fill="#ff5fa8")
+    draw.rectangle((10, 40, 54, 44), fill="#b26bff")
     return image
 
 
-def run_window(url: str, icon_file: Path) -> None:
+def run_window(url: str, icon_file: Path, settings: SettingsFile) -> None:
     """Show the window and tray icon. Returns when the user picks Quit."""
-    page = webview.create_window("Dayloom", url, width=720, height=560, text_select=True)
-    page.events.before_show += lambda: title_bar.match_page(page)
+    buttons = WindowButtons()
+    page = webview.create_window(
+        "Dayloom", url, js_api=buttons, width=720, height=560, min_size=(420, 320), text_select=True
+    )
+    buttons._window = page
+    settings.on_change = Appearance(page, settings.current).change
     window = TrayWindow(page)
     image = draw_icon()
     image.save(icon_file)  # pywebview only takes the window icon as a file

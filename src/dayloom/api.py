@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from dayloom.commands import CommandProblem, CommandResult, run_command
 from dayloom.models import NewTask, Task
 from dayloom.reminders import ReminderChecker
+from dayloom.settings import Settings, SettingsFile
 from dayloom.store import Store
 
 HOST = "127.0.0.1"
@@ -27,7 +28,12 @@ class Command(BaseModel):
     text: str
 
 
-def create_app(store: Store, checker: ReminderChecker, web_folder: Path = WEB_FOLDER) -> FastAPI:
+def create_app(
+    store: Store,
+    checker: ReminderChecker,
+    settings: SettingsFile,
+    web_folder: Path = WEB_FOLDER,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         checker.start()
@@ -65,6 +71,14 @@ def create_app(store: Store, checker: ReminderChecker, web_folder: Path = WEB_FO
             return run_command(utterance, store)
         except CommandProblem as problem:
             raise HTTPException(422, str(problem)) from None
+
+    @app.get("/api/settings")
+    def get_settings() -> Settings:
+        return settings.current
+
+    @app.put("/api/settings")
+    def save_settings(new: Settings) -> Settings:
+        return settings.save(new)
 
     # Last, because "/" matches every address the endpoints above did not.
     # check_dir=False lets the backend run, and be tested, before the page is built.

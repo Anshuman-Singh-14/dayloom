@@ -9,6 +9,7 @@ from dayloom.api import WEB_FOLDER, create_app
 from dayloom.desktop import run_window
 from dayloom.reminders import ReminderChecker
 from dayloom.server import running
+from dayloom.settings import SettingsFile
 from dayloom.store import Store
 
 
@@ -30,8 +31,10 @@ def main() -> None:
     popups.set_up()
     with only_copy:
         store = Store(folder / "dayloom.db")
-        with running(create_app(store, ReminderChecker(store, popups.show_reminder))) as url:
-            run_window(url, folder / "dayloom.ico")
+        settings = SettingsFile(folder / "settings.json")
+        app = create_app(store, ReminderChecker(store, popups.show_reminder), settings)
+        with running(app) as url:
+            run_window(url, folder / "dayloom.ico", settings)
 
 
 if __name__ == "__main__":
