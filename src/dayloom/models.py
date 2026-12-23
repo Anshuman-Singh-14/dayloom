@@ -1,0 +1,60 @@
+from datetime import datetime
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeInt,
+    PositiveInt,
+    model_validator,
+)
+
+ONE_YEAR_MIN = 366 * 24 * 60
+
+
+class NewTask(BaseModel):
+    """What the API accepts. The field names match switchboard's ActionResult."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    title: str = Field(min_length=1)
+    due_at: AwareDatetime | None = None
+    has_time: bool = False
+    reminder_offsets_min: list[Annotated[NonNegativeInt, Field(le=ONE_YEAR_MIN)]] = []
+    duration_min: PositiveInt | None = None
+
+    @model_validator(mode="after")
+    def reminders_need_a_time(self) -> Self:
+        if self.has_time and self.due_at is None:
+            raise ValueError("has_time needs a due_at")
+        if self.reminder_offsets_min and not self.has_time:
+            raise ValueError("a reminder needs a due date with a time")
+        return self
+
+
+class Reminder(BaseModel):
+    id: UUID
+    fire_at: datetime
+    fired_at: datetime | None = None
+    missed: bool = False
+
+
+class Task(BaseModel):
+    id: UUID
+    title: str
+    due_at: datetime | None
+    has_time: bool
+    duration_min: int | None
+    updated_at: datetime
+    reminders: list[Reminder]
+
+
+class DueReminder(BaseModel):
+    """A reminder that should be shown now."""
+
+    title: str
+    due_at: datetime
+    missed: bool

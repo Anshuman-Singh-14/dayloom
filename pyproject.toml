@@ -11,16 +11,20 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Anshuman Singh" }]
-# Always pin these to GitHub tags. The bare names belong, or could belong, to
-# other people's projects on PyPI.
 dependencies = [
+    "fastapi>=0.168,<1",
+    "uvicorn>=0.58,<1",
+    "pydantic>=2.14,<3",
+    "tzdata",  # Windows has no timezone database of its own
+    # Always pin these to GitHub tags. The bare names belong, or could belong, to
+    # other people's projects on PyPI.
     "switchboard @ git+https://github.com/Anshuman-Singh-14/switchboard.git@v0.0.1",
     "pingpost @ git+https://github.com/Anshuman-Singh-14/pingpost.git@v0.0.1",
     "earshot @ git+https://github.com/Anshuman-Singh-14/earshot.git@v0.0.1",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9,<10"]
+dev = ["pytest>=9,<10", "httpx2>=2.18,<3"]
 
 # Hatchling refuses GitHub URL dependencies unless we opt in.
 [tool.hatch.metadata]

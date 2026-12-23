@@ -2,7 +2,8 @@
 
 A personal planner for Windows, with an assistant called Nozick.
 
-**Status:** skeleton. There is no app to run yet. The full plan is in
+**Status:** the backend works: it stores tasks and fires reminders. There is no window
+yet, and reminders are printed instead of shown as popups. The full plan is in
 [docs/PLAN.md](docs/PLAN.md).
 
 ## How it fits together
@@ -16,6 +17,33 @@ A personal planner for Windows, with an assistant called Nozick.
 
 The three modules never import dayloom or each other. Dayloom pins each one to a
 version tag on GitHub. Each module's README documents its format.
+
+## Run the backend
+
+```
+python -m dayloom
+```
+
+Then open http://127.0.0.1:8765/docs to try the API in a browser. Stop it with Ctrl+C.
+
+| Request | What it does |
+|---|---|
+| `GET /api/tasks` | Lists tasks, soonest first |
+| `POST /api/tasks` | Adds a task. The fields match switchboard's `ActionResult` |
+
+The API listens on 127.0.0.1 only and refuses requests from other websites.
+
+## How reminders work
+
+- Tasks and reminders live in `%LOCALAPPDATA%\Dayloom\dayloom.db`. Set
+  `DAYLOOM_DATA_DIR` to use another folder while developing.
+- Every 5 seconds the app asks the database which reminders are due. No timers are kept
+  in memory, so closing the app loses nothing.
+- A reminder is marked as fired just before it is shown, so it can never fire twice. If
+  the app crashes between the two, that reminder is lost.
+- A reminder is marked as missed if it came due while the app was closed, or was noticed
+  more than a minute late, e.g. after the laptop slept.
+- If a reminder's time has already passed when you add the task, it fires straight away.
 
 ## Develop
 

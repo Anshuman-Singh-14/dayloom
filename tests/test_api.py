@@ -1,0 +1,87 @@
+import time
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from dayloom.api import create_app
+from dayloom.reminders import ReminderChecker
+from dayloom.store import Store
+
+US = "http://127.0.0.1:8765"
+LAB = {
+    "title": "dbms lab",
+    "due_at": "2099-01-08T16:00:00+05:30",
+    "has_time": True,
+    "reminder_offsets_min": [30],
+}
+
+
+@pytest.fixture
+def shown():
+    return []
+
+
+@pytest.fixture
+def client(tmp_path, shown):
+    store = Store(tmp_path / "dayloom.db")
+    app = create_app(store, ReminderChecker(store, shown.append, every_seconds=0.02))
+    with TestClient(app, base_url=US) as client:
+        yield client
+
+
+def test_added_task_is_listed_with_times_in_utc(client):
+    added = client.post("/api/tasks", json=LAB)
+
+    assert added.status_code == 201
+    assert client.get("/api/tasks").json() == [added.json()]
+    assert added.json()["due_at"] == "2099-01-08T10:30:00Z"
+    assert added.json()["reminders"][0]["fire_at"] == "2099-01-08T10:00:00Z"
+
+
+def test_tasks_are_listed_soonest_first(client):
+    client.post("/api/tasks", json={"title": "buy milk"})
+    client.post("/api/tasks", json=LAB)
+    client.post("/api/tasks", json=LAB | {"title": "sooner", "due_at": "2099-01-08T15:00:00+05:30"})
+
+    assert [t["title"] for t in client.get("/api/tasks").json()] == ["sooner", "dbms lab", "buy milk"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"title": "  "},
+        {"due_at": "2099-01-08T16:00:00"},  # which timezone?
+        {"has_time": False},  # nothing to count the reminder back from
+        {"due_at": None},
+    ],
+)
+def test_bad_tasks_are_rejected(client, change):
+    assert client.post("/api/tasks", json=LAB | change).status_code == 422
+    assert client.get("/api/tasks").json() == []
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [
+        ({}, 200),
+        ({"Origin": US}, 200),
+        ({"Origin": "https://evil.example"}, 403),
+        ({"Origin": "http://127.0.0.1:9999"}, 403),
+        ({"Origin": "null"}, 403),
+        ({"Host": "evil.example:8765"}, 403),
+    ],
+)
+def test_other_origins_are_rejected(client, headers, status):
+    assert client.get("/api/tasks", headers=headers).status_code == status
+
+
+def test_running_app_fires_a_due_reminder(client, shown):
+    soon = datetime.now(UTC) + timedelta(seconds=0.2)
+    client.post("/api/tasks", json=LAB | {"due_at": soon.isoformat(), "reminder_offsets_min": [0]})
+
+    deadline = time.monotonic() + 5
+    while not shown and time.monotonic() < deadline:
+        time.sleep(0.02)
+
+    assert [(r.title, r.missed) for r in shown] == [("dbms lab", False)]
