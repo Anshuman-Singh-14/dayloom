@@ -1,10 +1,13 @@
 """The window and its tray icon."""
 
 import ctypes
+from pathlib import Path
 
 import pystray
 import webview
 from PIL import Image, ImageDraw
+
+from dayloom import title_bar
 
 SM_SHUTTINGDOWN = 0x2000
 
@@ -56,12 +59,16 @@ def draw_icon() -> Image.Image:
     return image
 
 
-def run_window(url: str) -> None:
+def run_window(url: str, icon_file: Path) -> None:
     """Show the window and tray icon. Returns when the user picks Quit."""
-    window = TrayWindow(webview.create_window("Dayloom", url, width=720, height=560, text_select=True))
+    page = webview.create_window("Dayloom", url, width=720, height=560, text_select=True)
+    page.events.before_show += lambda: title_bar.match_page(page)
+    window = TrayWindow(page)
+    image = draw_icon()
+    image.save(icon_file)  # pywebview only takes the window icon as a file
     icon = pystray.Icon(
         "dayloom",
-        draw_icon(),
+        image,
         "Dayloom",
         menu=pystray.Menu(
             pystray.MenuItem("Open", lambda: window.show(), default=True),  # also a left click
@@ -70,6 +77,6 @@ def run_window(url: str) -> None:
     )
     icon.run_detached()
     try:
-        webview.start()  # blocks until the window is really closed
+        webview.start(icon=str(icon_file))  # blocks until the window is really closed
     finally:
         icon.stop()

@@ -31,7 +31,7 @@ def main() -> None:
     with only_copy:
         store = Store(folder / "dayloom.db")
         with running(create_app(store, ReminderChecker(store, popups.show_reminder))) as url:
-            run_window(url)
+            run_window(url, folder / "dayloom.ico")
 
 
 if __name__ == "__main__":
