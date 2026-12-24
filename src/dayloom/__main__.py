@@ -42,6 +42,7 @@ def main() -> None:
         if hidden:
             sys.exit()
         stop("Dayloom is already running. Look for its icon in the tray.")
+    single_copy.tell_installer()
 
     if IS_EXE:  # no console, so keep errors from this run in a file
         sys.stdout = sys.stderr = (folder / "dayloom.log").open("w", encoding="utf8", buffering=1)

@@ -22,10 +22,16 @@ version tag on GitHub. Each module's README documents its format.
 
 ## Install it
 
-Download `Dayloom.exe` from the [latest release](https://github.com/Anshuman-Singh-14/dayloom/releases/latest)
-and double-click it. It needs 64-bit Windows 11. There is nothing to install.
+Download `DayloomSetup.exe` from the [latest release](https://github.com/Anshuman-Singh-14/dayloom/releases/latest)
+and open it. It needs 64-bit Windows 11. It installs Dayloom for your account only, so it doesn't
+need an administrator, and adds it to the Start menu.
 
-Windows may warn that the publisher is unknown, because the exe isn't signed. Errors are
+- **To update,** open the newer setup file. If Dayloom is running, it asks you to quit first.
+- **To remove it,** use Installed apps in Windows Settings. Your tasks and settings stay in
+  `%LOCALAPPDATA%\Dayloom`, so delete that folder too if you don't want them.
+- `Dayloom.exe` is the same app without setup, if you'd rather not install anything.
+
+Windows may warn that the publisher is unknown, because the files aren't signed. Errors are
 written to `%LOCALAPPDATA%\Dayloom\dayloom.log`.
 
 ## Run it from the code
@@ -137,6 +143,10 @@ python -m pip install -e ./switchboard -e ./pingpost -e ./earshot
 python -m pytest dayloom
 ```
 
+The order matters. The first command downloads the pinned modules from GitHub; the
+second replaces them with your local copies. If you reinstall dayloom later, run the
+second command again.
+
 The page has its own tests: run `npm test` in `frontend`.
 
 To make `dist/Dayloom.exe`, build the page, then:
@@ -146,9 +156,12 @@ python -m pip install "pyinstaller>=6.22,<7"
 python dayloom/build_exe.py
 ```
 
-The order matters. The first command downloads the pinned modules from GitHub; the
-second replaces them with your local copies. If you reinstall dayloom later, run the
-second command again.
+Then, to make `dist/DayloomSetup.exe` with [Inno Setup](https://jrsoftware.org/isinfo.php):
+
+```
+winget install JRSoftware.InnoSetup.7 --scope user
+python dayloom/build_installer.py
+```
 
 ## Licence
 
