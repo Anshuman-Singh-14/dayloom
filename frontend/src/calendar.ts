@@ -1,0 +1,52 @@
+import type { Task } from './api.ts'
+import { toDraft } from './editing.ts'
+
+// Days are written as "2026-01-08", always meaning a day in India.
+
+export function today(now = new Date()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata' }).format(now)
+}
+
+export function addDays(day: string, count: number): string {
+  const date = new Date(day) // midnight UTC, and UTC has no clock changes to trip over
+  date.setUTCDate(date.getUTCDate() + count)
+  return date.toISOString().slice(0, 10)
+}
+
+/** The seven days of the week that a day is in, Monday first. */
+export function weekOf(day: string): string[] {
+  const sinceMonday = (new Date(day).getUTCDay() + 6) % 7 // getUTCDay counts from Sunday
+  return Array.from({ length: 7 }, (_, i) => addDays(day, i - sinceMonday))
+}
+
+/** Where to draw a task. Times are in minutes since midnight. */
+export type Block = { task: Task; start: number; length: number; lane: number; lanes: number }
+
+const SHORTEST = 40 // shorter blocks would be too small to read
+
+/** Places one day's tasks, putting those that overlap side by side in lanes. */
+export function layOut(tasks: Task[]): Block[] {
+  const blocks = tasks
+    .map((task) => {
+      const [hours, minutes] = toDraft(task).time.split(':').map(Number)
+      const length = Math.max(task.duration_min ?? 0, SHORTEST)
+      const start = Math.min(hours * 60 + minutes, 1440 - SHORTEST)
+      return { task, start, length: Math.min(length, 1440 - start), lane: 0, lanes: 1 }
+    })
+    .sort((a, b) => a.start - b.start)
+
+  let group: Block[] = [] // blocks that overlap, directly or through each other
+  let laneEnds: number[] = [] // when each lane of the group is free again
+  for (const block of blocks) {
+    if (laneEnds.every((end) => end <= block.start)) {
+      group = []
+      laneEnds = []
+    }
+    const free = laneEnds.findIndex((end) => end <= block.start)
+    block.lane = free === -1 ? laneEnds.length : free
+    laneEnds[block.lane] = block.start + block.length
+    group.push(block)
+    for (const member of group) member.lanes = laneEnds.length
+  }
+  return blocks
+}

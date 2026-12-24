@@ -1,10 +1,18 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { changeTask, editTask, listTasks, sendCommand, type NewTask, type Task } from './api.ts'
+import { Calendar } from './Calendar.tsx'
 import { formatDue } from './formatDue.ts'
 import { TaskRow } from './TaskRow.tsx'
 import { TitleBar } from './TitleBar.tsx'
 
+const views = [
+  ['list', 'List'],
+  ['day', 'Day'],
+  ['week', 'Week'],
+] as const
+
 export default function App() {
+  const [view, setView] = useState<'list' | 'day' | 'week'>('list')
   const [tasks, setTasks] = useState<Task[] | null>(null) // null until loaded
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -83,7 +91,7 @@ export default function App() {
   return (
     <>
       <TitleBar />
-      <main>
+      <main className={view === 'list' ? undefined : 'wide'}>
         <form onSubmit={submit}>
           <input
             autoFocus
@@ -94,6 +102,13 @@ export default function App() {
           />
           <button disabled={saving || !text.trim()}>Add</button>
         </form>
+        <nav aria-label="View">
+          {views.map(([name, label]) => (
+            <button key={name} className="quiet-button" aria-pressed={view === name} onClick={() => setView(name)}>
+              {label}
+            </button>
+          ))}
+        </nav>
         {error && <p role="alert">{error}</p>}
         {guess && (
           <p role="status">
@@ -108,13 +123,19 @@ export default function App() {
             </button>
           </p>
         )}
-        {planned?.length === 0 && <p className="empty">Nothing planned yet.</p>}
-        <ul>{planned?.map(row)}</ul>
-        {finished.length > 0 && (
-          <details>
-            <summary>Finished ({finished.length})</summary>
-            <ul>{finished.map(row)}</ul>
-          </details>
+        {view === 'list' ? (
+          <>
+            {planned?.length === 0 && <p className="empty">Nothing planned yet.</p>}
+            <ul>{planned?.map(row)}</ul>
+            {finished.length > 0 && (
+              <details>
+                <summary>Finished ({finished.length})</summary>
+                <ul>{finished.map(row)}</ul>
+              </details>
+            )}
+          </>
+        ) : (
+          <Calendar tasks={tasks ?? []} view={view} onEdit={edit} />
         )}
       </main>
     </>

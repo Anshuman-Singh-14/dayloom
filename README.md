@@ -47,6 +47,10 @@ python -m dayloom
 Click a task to edit it, tick it when it's finished, or press × to delete it. A deleted task
 can be brought back with Undo for a few seconds.
 
+**Day** and **Week** show your tasks as a calendar. Click one to edit it. Tasks with a date but
+no time are at the top of their day, and tasks without a date are only in the list. A task is
+drawn from its due time, for as long as its duration, or 40 minutes if it's shorter or has none.
+
 Closing the window hides it to the tray and reminders keep working. Click the tray icon to
 open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
 
