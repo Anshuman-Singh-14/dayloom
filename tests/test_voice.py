@@ -9,7 +9,9 @@ from fastapi.testclient import TestClient
 
 from dayloom import voice
 from dayloom.api import create_app
+from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
+from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
 from dayloom.store import Store
 from dayloom.voice import Voice
@@ -46,7 +48,9 @@ def open_page(tmp_path):
         parts = {"microphone": Microphone(), "load": Transcriber, "is_ready": lambda _: True} | parts
         store = Store(tmp_path / "dayloom.db")
         settings = SettingsFile(tmp_path / "settings.json")
-        app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path, **parts))
+        gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
+        voice = Voice(tmp_path, **parts)
+        app = create_app(store, ReminderChecker(store, print), settings, voice, gemini)
         return TestClient(app, base_url="http://127.0.0.1:8765")
 
     return with_voice

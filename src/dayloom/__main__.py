@@ -8,7 +8,9 @@ from pathlib import Path
 from dayloom import popups, single_copy, startup
 from dayloom.api import WEB_FOLDER, create_app
 from dayloom.desktop import draw_icon, run_window
+from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
+from dayloom.secret_file import SecretFile
 from dayloom.server import running
 from dayloom.settings import SettingsFile
 from dayloom.store import Store
@@ -58,7 +60,8 @@ def main() -> None:
         if IS_EXE and settings.current.start_with_windows:
             startup.apply(settings.current)  # the exe may have been moved since
         checker = ReminderChecker(store, popups.show_reminder)
-        app = create_app(store, checker, settings, Voice(folder / "voice"))
+        gemini = Gemini(SecretFile(folder / "gemini.key"))
+        app = create_app(store, checker, settings, Voice(folder / "voice"), gemini)
         with running(app) as url:
             run_window(url, icon_file, settings, hidden)
 

@@ -55,6 +55,20 @@ export function saveSettings(settings: Settings): Promise<Settings> {
   return send('PUT', '/api/settings', settings)
 }
 
+export type GeminiStatus = { connected: boolean }
+
+export function getGemini(): Promise<GeminiStatus> {
+  return request('/api/gemini')
+}
+
+export function connectGemini(key: string): Promise<GeminiStatus> {
+  return send('PUT', '/api/gemini', { key })
+}
+
+export function disconnectGemini(): Promise<GeminiStatus> {
+  return request('/api/gemini', { method: 'DELETE' })
+}
+
 // downloading is a percentage, or null when nothing is being downloaded.
 export type VoiceStatus = { ready: boolean; downloading: number | null; error: string | null }
 

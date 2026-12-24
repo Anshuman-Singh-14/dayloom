@@ -1,9 +1,10 @@
-"""Turns what the user typed (or, one day, said) into a saved task."""
+"""Turns what the user typed or said into a saved task."""
 
 from earshot import Utterance
 from pydantic import BaseModel, ValidationError
-from switchboard import Switchboard, planner
+from switchboard import ActionResult, Switchboard, planner
 
+from dayloom.gemini import Gemini
 from dayloom.models import NewTask, Task
 from dayloom.store import Store
 from dayloom.timezone import LOCAL
@@ -23,8 +24,17 @@ class CommandResult(BaseModel):
     sure: bool
 
 
-def run_command(utterance: Utterance, store: Store) -> CommandResult:
-    result = board.handle(utterance.text, utterance.timestamp.astimezone(LOCAL))
+def understand(utterance: Utterance, gemini: Gemini | None) -> ActionResult | None:
+    """Our own rules first. Gemini is only asked when they aren't sure."""
+    now = utterance.timestamp.astimezone(LOCAL)
+    result = board.handle(utterance.text, now)
+    if gemini and utterance.text.strip() and (result is None or result.confidence < SURE):
+        result = gemini.understand(utterance.text, now) or result
+    return result
+
+
+def run_command(utterance: Utterance, store: Store, gemini: Gemini | None = None) -> CommandResult:
+    result = understand(utterance, gemini)
     if result is None:
         raise CommandProblem("I couldn't find a task in that. What do you need to do?")
     if result.reminder_offsets_min and not result.has_time:

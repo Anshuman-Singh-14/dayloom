@@ -9,9 +9,10 @@ from earshot import Utterance
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AwareDatetime, BaseModel
+from pydantic import AwareDatetime, BaseModel, SecretStr
 
 from dayloom.commands import CommandProblem, CommandResult, run_command
+from dayloom.gemini import Gemini, GeminiProblem, GeminiStatus
 from dayloom.models import NewTask, ScheduledTime, Suggestion, Task, TaskChange
 from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
@@ -33,11 +34,16 @@ class Command(BaseModel):
     text: str
 
 
+class GeminiKey(BaseModel):
+    key: SecretStr  # shown as ***** if it is ever printed
+
+
 def create_app(
     store: Store,
     checker: ReminderChecker,
     settings: SettingsFile,
     voice: Voice,
+    gemini: Gemini,
     web_folder: Path = WEB_FOLDER,
 ) -> FastAPI:
     @asynccontextmanager
@@ -103,7 +109,7 @@ def create_app(
     def command(new: Command) -> CommandResult:
         utterance = Utterance(text=new.text, source="typed", timestamp=datetime.now(UTC))
         try:
-            return run_command(utterance, store)
+            return run_command(utterance, store, gemini)
         except CommandProblem as problem:
             raise HTTPException(422, str(problem)) from None
 
@@ -114,6 +120,25 @@ def create_app(
     @app.put("/api/settings")
     def save_settings(new: Settings) -> Settings:
         return settings.save(new)
+
+    # The key can be set and removed, but never read back.
+    @app.get("/api/gemini")
+    def gemini_status() -> GeminiStatus:
+        return gemini.status()
+
+    @app.put("/api/gemini")
+    def connect_gemini(new: GeminiKey) -> GeminiStatus:
+        gemini.connect(new.key.get_secret_value())
+        return gemini.status()
+
+    @app.delete("/api/gemini")
+    def disconnect_gemini() -> GeminiStatus:
+        gemini.disconnect()
+        return gemini.status()
+
+    @app.exception_handler(GeminiProblem)
+    def gemini_problem(request: Request, problem: GeminiProblem) -> JSONResponse:
+        return JSONResponse({"detail": str(problem)}, status_code=422)
 
     @app.get("/api/voice")
     def voice_status() -> VoiceStatus:

@@ -61,6 +61,7 @@ Closing the window hides it to the tray and reminders keep working. Click the tr
 open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
 
 The first time it opens, Dayloom asks when it may suggest times and how long your tasks usually take.
+Then it offers to connect [Gemini](#gemini-optional), which you can skip.
 
 Settings has these choices:
 
@@ -89,6 +90,23 @@ the box so you can check them. Nothing is added until you press **Add**.
 The model is [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA,
 [converted to ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) by istupakov and
 used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Gemini (optional)
+
+Dayloom understands sentences with its own rules, on this PC. If you add a key for Google's Gemini,
+it also gets help when the rules aren't sure, e.g. "call mom in the evening" or "kal subah gym".
+You always see what it understood, so you can correct it.
+
+To use it, get a key from [Google AI Studio](https://aistudio.google.com/apikey) and paste it
+under **Settings > Gemini**. **Remove key** turns it off again.
+
+- **What is sent:** only sentences the rules aren't sure about, and the current date and time. That
+  includes simple tasks without a date, such as "buy milk". Without a key, nothing is sent.
+- **What Google does with it:** on the free plan, Google may use it to
+  [improve its products](https://ai.google.dev/gemini-api/docs/pricing).
+- **Your key** is encrypted by Windows for your account, in `%LOCALAPPDATA%\Dayloom\gemini.key`.
+- If you're offline or over the free limit, the rules are used as before.
+- If the rules are sure but wrong, Gemini isn't asked. Edit the task instead.
 
 ## Habits
 
@@ -127,6 +145,9 @@ While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser
 | `GET /api/tasks/{id}/suggestion` | Suggests a free time. Add `?after=` with a time for a later one. Saves nothing |
 | `POST /api/tasks/{id}/schedule` | Books an approved time, `{"start": "..."}`, or refuses if it's no longer free |
 | `GET` or `PUT /api/settings` | Reads or changes the settings |
+| `GET /api/gemini` | Says if Gemini is connected. The key can't be read back |
+| `PUT /api/gemini` | Checks a key with Google and keeps it, `{"key": "..."}` |
+| `DELETE /api/gemini` | Removes the key |
 | `GET /api/voice` | Says if the speech model is ready, or how much is downloaded |
 | `POST /api/voice/download` | Starts downloading the speech model |
 | `POST /api/voice/start` | Turns the microphone on |

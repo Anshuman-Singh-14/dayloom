@@ -58,6 +58,16 @@ h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
 .settings [type='range'] { width: 100%; }
 .settings p { margin: 10px 0 0; font-size: 14px; }
 :is(.settings, .setup) select { flex: none; width: 112px; padding: 5px 8px; color: inherit; background: var(--card); border: 1px solid var(--line); }
+.gemini { display: block; margin: 0; font-size: 14px; }
+.gemini p { margin: 10px 0; color: var(--quiet); }
+.gemini a { color: inherit; }
+.gemini > div { display: flex; gap: 8px; }
+.gemini input { flex: 1; min-width: 0; padding: 8px 10px; font-size: 14px; }
+.gemini div button { padding: 8px 12px; font-size: 14px; }
+.gemini [role='alert'] { color: var(--error); }
+.gemini.connected { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.settings details { margin-top: 14px; }
+.setup .later { margin-top: 12px; }
 .setup { max-width: 420px; margin: 24px auto; padding: 22px; }
 .setup h2 { margin: 0; font-size: 20px; }
 .setup p { margin: 10px 0 18px; color: var(--quiet); }

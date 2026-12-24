@@ -7,8 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
+from dayloom.gemini import Gemini
 from dayloom.models import NewTask, TaskChange
 from dayloom.reminders import ReminderChecker
+from dayloom.secret_file import SecretFile
 from dayloom.settings import Settings, SettingsFile
 from dayloom.store import Store, TimeTaken
 from dayloom.timezone import LOCAL
@@ -154,7 +156,8 @@ def test_never_double_books(store, seed):
 
 def test_the_api_suggests_and_books(store, tmp_path):
     settings = SettingsFile(tmp_path / "s.json")
-    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path))
+    gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
+    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path), gemini)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     urls = [f"/api/tasks/{add(store).id}" for _ in range(2)]
 

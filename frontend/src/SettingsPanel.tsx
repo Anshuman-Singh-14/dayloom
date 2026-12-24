@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { GeminiKey } from './GeminiKey.tsx'
 import { SuggestionFields } from './SuggestionFields.tsx'
+import { useGemini } from './useGemini.ts'
 import type { SettingsState } from './useSettings.ts'
 
 const switches = [
@@ -11,6 +13,17 @@ const sliders = [
   { name: 'transparency', label: 'Transparency' },
   { name: 'tint', label: 'Tint' },
 ] as const
+
+/** Its own component, so it looks up the current state each time Settings opens. */
+function GeminiSection() {
+  const gemini = useGemini()
+  return (
+    <details>
+      <summary>Gemini (optional)</summary>
+      <GeminiKey {...gemini} />
+    </details>
+  )
+}
 
 export function SettingsPanel({ settings, change, error }: SettingsState) {
   const [open, setOpen] = useState(false)
@@ -49,6 +62,7 @@ export function SettingsPanel({ settings, change, error }: SettingsState) {
               </label>
             ))}
           {settings && <SuggestionFields settings={settings} change={change} />}
+          <GeminiSection />
           {error && <p role="alert">{error}</p>}
         </section>
       )}

@@ -7,8 +7,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
+from dayloom.gemini import Gemini
 from dayloom.models import NewTask, TaskChange
 from dayloom.reminders import ReminderChecker
+from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
 from dayloom.store import ReminderTooEarly, Store
 from dayloom.timezone import LOCAL
@@ -125,7 +127,8 @@ def test_a_reminder_must_fit_between_two_days(store):
 
 def test_a_sentence_makes_a_habit_and_problems_are_explained(store, tmp_path):
     settings = SettingsFile(tmp_path / "s.json")
-    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path))
+    gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
+    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path), gemini)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
 
     made = client.post("/api/commands", json={"text": "gym every monday 7 am"}).json()
