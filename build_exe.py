@@ -22,6 +22,8 @@ PyInstaller.__main__.run([
     "--windowed",  # no console window
     f"--icon={BUILD / 'dayloom.ico'}",
     f"--add-data={WEB_FOLDER}:dayloom/web",
+    "--collect-data=onnx_asr",  # small files it needs to prepare sound for the speech model
+    "--copy-metadata=onnx-asr",  # it looks up its own version when it starts
     f"--specpath={BUILD}",
     f"--workpath={BUILD}",
     f"--distpath={ROOT / 'dist'}",

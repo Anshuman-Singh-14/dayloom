@@ -8,6 +8,7 @@ from dayloom.api import create_app
 from dayloom.reminders import ReminderChecker
 from dayloom.settings import SettingsFile
 from dayloom.store import Store
+from dayloom.voice import Voice
 
 US = "http://127.0.0.1:8765"
 LAB = {
@@ -27,7 +28,7 @@ def shown():
 def client(tmp_path, shown):
     store = Store(tmp_path / "dayloom.db")
     checker = ReminderChecker(store, shown.append, every_seconds=0.02)
-    app = create_app(store, checker, SettingsFile(tmp_path / "settings.json"))
+    app = create_app(store, checker, SettingsFile(tmp_path / "settings.json"), Voice(tmp_path))
     with TestClient(app, base_url=US) as client:
         yield client
 
@@ -94,7 +95,7 @@ def test_serves_the_page_without_hiding_the_api(tmp_path):
     (tmp_path / "app.js").write_text("")
     store = Store(tmp_path / "dayloom.db")
     settings = SettingsFile(tmp_path / "settings.json")
-    app = create_app(store, ReminderChecker(store, print), settings, web_folder=tmp_path)
+    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path), web_folder=tmp_path)
 
     with TestClient(app, base_url=US) as client:
         assert client.get("/").text == "the page"

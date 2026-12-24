@@ -55,6 +55,25 @@ export function saveSettings(settings: Settings): Promise<Settings> {
   return send('PUT', '/api/settings', settings)
 }
 
+// downloading is a percentage, or null when nothing is being downloaded.
+export type VoiceStatus = { ready: boolean; downloading: number | null; error: string | null }
+
+export function getVoice(): Promise<VoiceStatus> {
+  return request('/api/voice')
+}
+
+export function downloadVoice(): Promise<VoiceStatus> {
+  return request('/api/voice/download', { method: 'POST' })
+}
+
+export function startListening(): Promise<void> {
+  return request('/api/voice/start', { method: 'POST' })
+}
+
+export function stopListening(): Promise<{ text: string }> {
+  return request('/api/voice/stop', { method: 'POST' })
+}
+
 export function listTasks(): Promise<Task[]> {
   return request('/api/tasks')
 }

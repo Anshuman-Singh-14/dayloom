@@ -12,6 +12,7 @@ from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
 from dayloom.store import Store, TimeTaken
 from dayloom.timezone import LOCAL
+from dayloom.voice import Voice
 
 
 def at(day, hour, minute=0):
@@ -152,7 +153,8 @@ def test_never_double_books(store, seed):
 
 
 def test_the_api_suggests_and_books(store, tmp_path):
-    app = create_app(store, ReminderChecker(store, print), SettingsFile(tmp_path / "s.json"))
+    settings = SettingsFile(tmp_path / "s.json")
+    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path))
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     urls = [f"/api/tasks/{add(store).id}" for _ in range(2)]
 

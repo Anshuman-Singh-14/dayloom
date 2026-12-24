@@ -12,7 +12,7 @@ as a task and shows a Windows popup on time.
 
 | Repo | Job | Message format |
 |---|---|---|
-| [earshot](https://github.com/Anshuman-Singh-14/earshot) | Captures what you say (typed text for now) | `Utterance` |
+| [earshot](https://github.com/Anshuman-Singh-14/earshot) | Records speech and turns it into text | `Utterance` |
 | [switchboard](https://github.com/Anshuman-Singh-14/switchboard) | Turns text into an action | `ActionResult` |
 | [pingpost](https://github.com/Anshuman-Singh-14/pingpost) | Sends notifications | `Message` |
 | dayloom | The app that joins them | |
@@ -73,6 +73,23 @@ Settings has these choices:
 
 The choices are saved in `settings.json` next to the database.
 
+## Speaking a task
+
+Press the microphone next to the text box, say a task, and press it again. The words appear in
+the box so you can check them. Nothing is added until you press **Add**.
+
+- The first time, it asks to download a speech model (646 MB) to `%LOCALAPPDATA%\Dayloom\voice`.
+  After that it works offline.
+- Your voice stays on this PC. The microphone is only on while the button is red, for a minute at
+  most, and recordings are never saved.
+- It understands English only.
+- The model uses about 850 MB of memory, so it's released after 5 minutes without use. The next
+  time takes a few seconds longer.
+
+The model is [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA,
+[converted to ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) by istupakov and
+used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Habits
 
 Type a repeat, such as "gym every monday 7 am", "vitamins daily at 9 pm" or "stretch on weekdays
@@ -110,6 +127,10 @@ While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser
 | `GET /api/tasks/{id}/suggestion` | Suggests a free time. Add `?after=` with a time for a later one. Saves nothing |
 | `POST /api/tasks/{id}/schedule` | Books an approved time, `{"start": "..."}`, or refuses if it's no longer free |
 | `GET` or `PUT /api/settings` | Reads or changes the settings |
+| `GET /api/voice` | Says if the speech model is ready, or how much is downloaded |
+| `POST /api/voice/download` | Starts downloading the speech model |
+| `POST /api/voice/start` | Turns the microphone on |
+| `POST /api/voice/stop` | Turns it off and returns what was said, `{"text": "..."}`. Adds nothing |
 
 The API listens on 127.0.0.1 only and refuses requests from other websites.
 

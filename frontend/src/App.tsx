@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { changeTask, editTask, listTasks, sendCommand, type NewTask, type Task } from './api.ts'
 import { Calendar } from './Calendar.tsx'
 import { formatDue } from './formatDue.ts'
@@ -6,6 +6,8 @@ import { Setup } from './Setup.tsx'
 import { TaskRow } from './TaskRow.tsx'
 import { TitleBar } from './TitleBar.tsx'
 import { useSettings } from './useSettings.ts'
+import { useVoice } from './useVoice.ts'
+import { VoiceButton, VoiceNotice } from './Voice.tsx'
 
 const views = [
   ['list', 'List'],
@@ -15,6 +17,12 @@ const views = [
 
 export default function App() {
   const settings = useSettings()
+  const box = useRef<HTMLInputElement>(null)
+  const voice = useVoice((heard) => {
+    // Only fill in the box, so the words can be checked before anything is added.
+    setText((typed) => `${typed} ${heard}`.trim())
+    box.current?.focus()
+  })
   const [view, setView] = useState<'list' | 'day' | 'week'>('list')
   const [tasks, setTasks] = useState<Task[] | null>(null) // null until loaded
   const [text, setText] = useState('')
@@ -108,14 +116,17 @@ export default function App() {
       <main className={view === 'list' ? undefined : 'wide'}>
         <form onSubmit={submit}>
           <input
+            ref={box}
             autoFocus
             aria-label="New task"
             placeholder="dbms lab tomorrow 4 pm, remind me 30 min before"
             value={text}
             onChange={(event) => setText(event.target.value)}
           />
+          <VoiceButton {...voice} />
           <button disabled={saving || !text.trim()}>Add</button>
         </form>
+        <VoiceNotice {...voice} />
         <nav aria-label="View">
           {views.map(([name, label]) => (
             <button key={name} className="quiet-button" aria-pressed={view === name} onClick={() => setView(name)}>

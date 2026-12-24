@@ -12,6 +12,7 @@ from dayloom.reminders import ReminderChecker
 from dayloom.settings import SettingsFile
 from dayloom.store import ReminderTooEarly, Store
 from dayloom.timezone import LOCAL
+from dayloom.voice import Voice
 
 EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
 
@@ -123,7 +124,8 @@ def test_a_reminder_must_fit_between_two_days(store):
 
 
 def test_a_sentence_makes_a_habit_and_problems_are_explained(store, tmp_path):
-    app = create_app(store, ReminderChecker(store, print), SettingsFile(tmp_path / "s.json"))
+    settings = SettingsFile(tmp_path / "s.json")
+    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path))
     client = TestClient(app, base_url="http://127.0.0.1:8765")
 
     made = client.post("/api/commands", json={"text": "gym every monday 7 am"}).json()

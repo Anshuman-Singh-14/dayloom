@@ -83,6 +83,7 @@ Steps 1 to 6 are finished. These were added afterwards:
 10. Habits: repeating items. Done when a habit comes back by itself and can be ticked off each day.
 11. Auto-scheduling: suggest a free time for tasks without one. Done when it never double-books and every suggestion needs approval.
 12. Installer: a setup file with a Start menu entry. Done when it installs, updates and uninstalls without losing tasks.
+13. Voice: press a button and say a task, understood on this PC. Done when the words land in the command box to check before adding. No wake word yet.
 
 ## NOT NOW
 

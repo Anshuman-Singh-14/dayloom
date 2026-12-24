@@ -12,6 +12,7 @@ from dayloom.reminders import ReminderChecker
 from dayloom.server import running
 from dayloom.settings import SettingsFile
 from dayloom.store import Store
+from dayloom.voice import Voice
 
 
 IS_EXE = getattr(sys, "frozen", False)  # PyInstaller sets this inside Dayloom.exe
@@ -56,7 +57,8 @@ def main() -> None:
         settings.listeners.append(startup.apply)
         if IS_EXE and settings.current.start_with_windows:
             startup.apply(settings.current)  # the exe may have been moved since
-        app = create_app(store, ReminderChecker(store, popups.show_reminder), settings)
+        checker = ReminderChecker(store, popups.show_reminder)
+        app = create_app(store, checker, settings, Voice(folder / "voice"))
         with running(app) as url:
             run_window(url, icon_file, settings, hidden)
 

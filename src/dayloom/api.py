@@ -16,6 +16,7 @@ from dayloom.models import NewTask, ScheduledTime, Suggestion, Task, TaskChange
 from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
 from dayloom.store import ReminderTooEarly, Store, TaskNotFound, TimeTaken
+from dayloom.voice import Heard, Voice, VoiceProblem, VoiceStatus
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -36,6 +37,7 @@ def create_app(
     store: Store,
     checker: ReminderChecker,
     settings: SettingsFile,
+    voice: Voice,
     web_folder: Path = WEB_FOLDER,
 ) -> FastAPI:
     @asynccontextmanager
@@ -112,6 +114,27 @@ def create_app(
     @app.put("/api/settings")
     def save_settings(new: Settings) -> Settings:
         return settings.save(new)
+
+    @app.get("/api/voice")
+    def voice_status() -> VoiceStatus:
+        return voice.status()
+
+    @app.post("/api/voice/download", status_code=202)
+    def download_voice() -> VoiceStatus:
+        voice.start_download()
+        return voice.status()
+
+    @app.post("/api/voice/start", status_code=204)
+    def start_listening() -> None:
+        voice.start()
+
+    @app.post("/api/voice/stop")
+    def stop_listening() -> Heard:
+        return voice.stop()
+
+    @app.exception_handler(VoiceProblem)
+    def voice_problem(request: Request, problem: VoiceProblem) -> JSONResponse:
+        return JSONResponse({"detail": str(problem)}, status_code=409)
 
     # Last, because "/" matches every address the endpoints above did not.
     # check_dir=False lets the backend run, and be tested, before the page is built.
