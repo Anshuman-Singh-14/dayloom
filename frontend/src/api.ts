@@ -57,6 +57,7 @@ export type Settings = {
   keep_popups: boolean
   priorities_on: boolean
   priorities: Priority[]
+  telegram_reminders: boolean
   backups_on: boolean
   backup_folder: string // empty means next to the database
   suggest_from_hour: number
@@ -83,6 +84,24 @@ export type History = {
 export function getHistory(search: string, day: string, limit: number): Promise<History> {
   const query = new URLSearchParams({ search, limit: `${limit}`, ...(day && { day }) })
   return request(`/api/history?${query}`)
+}
+
+export type TelegramStatus = {
+  bot: string | null // its name, once there is a key
+  code: string | null // what must still be sent to the bot
+  problem: string | null
+}
+
+export function getTelegram(): Promise<TelegramStatus> {
+  return request('/api/telegram')
+}
+
+export function connectTelegram(key: string): Promise<TelegramStatus> {
+  return send('PUT', '/api/telegram', { key })
+}
+
+export function disconnectTelegram(): Promise<TelegramStatus> {
+  return request('/api/telegram', { method: 'DELETE' })
 }
 
 export type Backups = {

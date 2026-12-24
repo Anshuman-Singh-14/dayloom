@@ -16,6 +16,7 @@ from dayloom.settings import SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import ReminderTooEarly, Store
 from dayloom.timezone import LOCAL
+from dayloom.telegram import Telegram
 from dayloom.voice import Voice
 
 EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
@@ -133,7 +134,9 @@ def test_a_sentence_makes_a_habit_and_problems_are_explained(store, tmp_path, re
     checker = ReminderChecker(store, print)
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders, backups)
+    voice = Voice(tmp_path)
+    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, telegram)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
 
     made = client.post("/api/commands", json={"text": "gym every monday 7 am"}).json()

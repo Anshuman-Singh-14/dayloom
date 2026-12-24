@@ -90,6 +90,7 @@ Steps 1 to 6 are finished. These were added afterwards:
 17. First-time setup: short screens for the look, reminders, priorities, free time and Gemini. Done when every screen can be skipped and changed later in Settings.
 18. History: a permanent record of every action, with a page to search it. Done when a task can be followed from start to end, even after it was edited or deleted.
 19. Daily backups: the last 7, in a folder the user picks, with the whole history as a file. Done when restoring one brings the tasks back and loses no history.
+20. Telegram, optional: add tasks from the phone with a message or a voice note, and get reminders there. Chosen over WhatsApp, which needs a second phone number and an online server. Done when only the user's own chat is listened to, and everything works without it.
 
 ## NOT NOW
 

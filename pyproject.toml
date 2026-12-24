@@ -19,6 +19,7 @@ dependencies = [
     "pystray>=0.19.5,<1",
     "pillow>=12",
     "sounddevice>=0.5.6,<1",
+    "soundfile>=0.14,<1",  # opens Telegram's voice notes
     "tzdata",  # Windows has no timezone database of its own
     # Always pin these to GitHub tags. The bare names belong, or could belong, to
     # other people's projects on PyPI.

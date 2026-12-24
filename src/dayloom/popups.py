@@ -118,22 +118,24 @@ class Popups:
         self.window.close()
 
 
-def show_reminder(reminder: DueReminder) -> None:
+def reminder_message(reminder: DueReminder) -> ReminderMessage:
     title = f"Missed: {reminder.title}" if reminder.missed else reminder.title
     due = f"{reminder.due_at.astimezone(LOCAL):%a %d %b, %I:%M %p}"
     buttons = [
         pingpost.Button(label=f"Snooze {SNOOZE_MIN} min", value=f"snooze:{reminder.id}"),
         pingpost.Button(label="Done", value=f"done:{reminder.task_id}"),
     ]
-    pingpost.send(
-        ReminderMessage(
-            channel="popup",
-            title=title,
-            body=f"Due {due}",
-            buttons=buttons,
-            priority=reminder.priority,
-        )
+    return ReminderMessage(
+        channel="popup",
+        title=title,
+        body=f"Due {due}",
+        buttons=buttons,
+        priority=reminder.priority,
     )
+
+
+def show_reminder(reminder: DueReminder) -> None:
+    pingpost.send(reminder_message(reminder))
 
 
 def show_test(priority: str | None = None) -> None:
@@ -151,15 +153,18 @@ def show_test(priority: str | None = None) -> None:
     )
 
 
-def handle_click(value: str, store: Store, now: datetime) -> None:
+def handle_click(value: str, store: Store, now: datetime) -> bool:
+    """Do what a button says. False if the task has changed too much for that."""
     action, _, id = value.partition(":")
     if action == "snooze":
-        store.snooze(UUID(id), now + timedelta(minutes=SNOOZE_MIN), now)
-    elif action == "done":
+        return store.snooze(UUID(id), now + timedelta(minutes=SNOOZE_MIN), now)
+    if action == "done":
         try:
             store.change_task(UUID(id), TaskChange(done=True), now)
+            return True
         except TaskNotFound:
             pass
+    return False
 
 
 def set_up(store: Store, alarm: Alarm, window: PopupWindow, settings: SettingsFile) -> Popups:

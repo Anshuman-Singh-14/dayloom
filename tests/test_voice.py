@@ -16,6 +16,7 @@ from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import Store
+from dayloom.telegram import Telegram
 from dayloom.voice import Voice
 
 
@@ -55,7 +56,10 @@ def open_page(tmp_path, reminders):
         checker = ReminderChecker(store, print)
         sound = Sound(settings, tmp_path / "sounds")
         backups = Backups(store, settings, tmp_path)
-        app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups)
+        telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+        app = create_app(
+            store, checker, settings, voice, gemini, sound, reminders, backups, telegram
+        )
         return TestClient(app, base_url="http://127.0.0.1:8765")
 
     return with_voice

@@ -19,6 +19,7 @@ from dayloom.settings import Settings, SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.timezone import LOCAL
+from dayloom.telegram import Telegram
 from dayloom.voice import Voice
 
 NOW = datetime(2026, 1, 7, 10, 0, tzinfo=LOCAL)  # a Wednesday
@@ -161,7 +162,9 @@ def test_key_is_checked_encrypted_and_never_shown(google, key_file, store, tmp_p
     checker = ReminderChecker(store, print)
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders, backups)
+    voice = Voice(tmp_path)
+    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, telegram)
     page = TestClient(app, base_url="http://127.0.0.1:8765")
     saved = tmp_path / "gemini.key"
     assert page.get("/api/gemini").json() == {"connected": False}

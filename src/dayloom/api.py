@@ -23,6 +23,7 @@ from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
 from dayloom.sound import Devices, Sound, SoundProblem
 from dayloom.store import ReminderTooEarly, Store, TaskNotFound, TimeTaken
+from dayloom.telegram import Telegram, TelegramProblem, TelegramStatus
 from dayloom.voice import Heard, Voice, VoiceProblem, VoiceStatus
 
 HOST = "127.0.0.1"
@@ -44,7 +45,7 @@ class ChosenBackup(BaseModel):
     name: str
 
 
-class GeminiKey(BaseModel):
+class SecretKey(BaseModel):
     key: SecretStr  # shown as ***** if it is ever printed
 
 
@@ -61,13 +62,16 @@ def create_app(
     sound: Sound,
     reminders: Popups,
     backups: Backups,
+    telegram: Telegram,
     web_folder: Path = WEB_FOLDER,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         checker.start()
         backups.start()
+        telegram.start()
         yield
+        telegram.stop()
         backups.stop()
         checker.stop()
 
@@ -201,7 +205,7 @@ def create_app(
         return gemini.status()
 
     @app.put("/api/gemini")
-    def connect_gemini(new: GeminiKey) -> GeminiStatus:
+    def connect_gemini(new: SecretKey) -> GeminiStatus:
         gemini.connect(new.key.get_secret_value())
         return gemini.status()
 
@@ -212,6 +216,24 @@ def create_app(
 
     @app.exception_handler(GeminiProblem)
     def gemini_problem(request: Request, problem: GeminiProblem) -> JSONResponse:
+        return JSONResponse({"detail": str(problem)}, status_code=422)
+
+    @app.get("/api/telegram")
+    def telegram_status() -> TelegramStatus:
+        return telegram.status()
+
+    @app.put("/api/telegram")
+    def connect_telegram(new: SecretKey) -> TelegramStatus:
+        telegram.connect(new.key.get_secret_value())
+        return telegram.status()
+
+    @app.delete("/api/telegram")
+    def disconnect_telegram() -> TelegramStatus:
+        telegram.disconnect()
+        return telegram.status()
+
+    @app.exception_handler(TelegramProblem)
+    def telegram_problem(request: Request, problem: TelegramProblem) -> JSONResponse:
         return JSONResponse({"detail": str(problem)}, status_code=422)
 
     @app.get("/api/voice")

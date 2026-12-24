@@ -10,6 +10,7 @@ from dayloom.api import WEB_FOLDER, create_app
 from dayloom.backup import Backups
 from dayloom.desktop import draw_icon, run_window
 from dayloom.gemini import Gemini
+from dayloom.models import DueReminder
 from dayloom.popup_window import PopupWindow
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
@@ -17,6 +18,7 @@ from dayloom.server import running
 from dayloom.settings import SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import Store
+from dayloom.telegram import Telegram
 from dayloom.voice import Voice
 
 
@@ -65,11 +67,19 @@ def main() -> None:
         settings.listeners.append(startup.apply)
         if IS_EXE and settings.current.start_with_windows:
             startup.apply(settings.current)  # the exe may have been moved since
-        checker = ReminderChecker(store, popups.show_reminder)
         gemini = Gemini(SecretFile(folder / "gemini.key"))
         voice = Voice(folder / "voice", microphone=sound)
         backups = Backups(store, settings, folder)
-        app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups)
+        telegram = Telegram(SecretFile(folder / "telegram.key"), store, settings, voice, gemini)
+
+        def notify(reminder: DueReminder) -> None:
+            telegram.remind(reminder)
+            popups.show_reminder(reminder)
+
+        checker = ReminderChecker(store, notify)
+        app = create_app(
+            store, checker, settings, voice, gemini, sound, reminders, backups, telegram
+        )
         with running(app) as url:
             run_window(url, icon_file, settings, reminders, hidden)
 

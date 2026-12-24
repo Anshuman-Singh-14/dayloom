@@ -142,6 +142,24 @@ snoozed, finished, not done, deleted. Search by name, or pick a day.
 - After updating from 0.8.0 or older, it starts with what was known: when tasks were finished,
   deleted or reminded about.
 
+## Telegram (optional)
+
+Add tasks from your phone with a message or a voice note, and get your reminders there too. It uses
+your own bot, which is free:
+
+1. In Telegram, send `/newbot` to [@BotFather](https://t.me/BotFather) and answer its two questions.
+2. Paste the key it gives you under **Settings > Telegram**.
+3. Open your new bot on your phone and send it the code Dayloom shows. Everyone else is ignored.
+
+Then send something like "set a reminder for dbms lab in 30 minutes". The bot replies with the task
+it added and an **Undo** button. Reminders have **Snooze** and **Done**, like the popup.
+
+- It works while Dayloom is running on your PC. Telegram keeps messages for up to 24 hours, so ones
+  sent while it was off are added later. "In 30 minutes" counts from when you sent it.
+- Voice notes are turned into text on your PC, need the speech model, and can be up to a minute long.
+- Telegram can read messages sent to bots, so don't send anything secret. Your key is stored
+  encrypted and isn't in the backups.
+
 ## Backups
 
 Once a day, Dayloom saves your tasks, history, settings and sounds as a zip file. It keeps the last

@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Lock, Thread, Timer
 
 import earshot
+import numpy as np
 from pydantic import BaseModel
 
 KEEP_SECONDS = 5 * 60  # the model takes about 850 MB of memory, so don't keep it for ever
@@ -79,20 +80,29 @@ class Voice:
                 "I can't use the microphone. Check that one is connected, and that Windows"
                 " Settings > Privacy & security > Microphone allows desktop apps."
             ) from None
-        if self._forgetting:
-            self._forgetting.cancel()
+        self._keep()
         # Get the model ready while the user is still speaking.
         Thread(target=self._get_transcriber, name="voice model", daemon=True).start()
 
     def stop(self) -> Heard:
         """Turn the microphone off and return what was said."""
-        sound = self._microphone.stop()
+        return Heard(text=self.transcribe(self._microphone.stop()))
+
+    def transcribe(self, sound: np.ndarray) -> str:
+        """Turn a recording into text."""
+        self._keep()
         try:
-            return Heard(text=self._get_transcriber().transcribe(sound).text)
+            return self._get_transcriber().transcribe(sound).text
         finally:
+            self._keep()
             self._forgetting = Timer(KEEP_SECONDS, self._forget)
             self._forgetting.daemon = True
             self._forgetting.start()
+
+    def _keep(self) -> None:
+        """Don't forget the model while it is in use."""
+        if self._forgetting:
+            self._forgetting.cancel()
 
     def _forget(self) -> None:
         with self._loading:

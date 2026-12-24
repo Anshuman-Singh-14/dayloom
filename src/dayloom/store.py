@@ -214,8 +214,8 @@ class Store:
                 )
                 history.record(db, _utc(now), yes if on else no, str(task_id))
 
-    def snooze(self, reminder_id: UUID, until: datetime, now: datetime) -> None:
-        """Let a reminder fire once more. Does nothing if an edit has replaced it since."""
+    def snooze(self, reminder_id: UUID, until: datetime, now: datetime) -> bool:
+        """Let a reminder fire once more. False if an edit has replaced it since."""
         with self._connect() as db:
             snoozed = db.execute(
                 "UPDATE reminders SET fire_at = ?, fired_at = NULL, updated_at = ?"
@@ -224,6 +224,7 @@ class Store:
             ).fetchall()
             for (task_id,) in snoozed:
                 history.record(db, _utc(now), "snoozed", task_id, snoozed_until=_utc(until))
+        return bool(snoozed)
 
     def _get(self, task_id: UUID | str) -> Task:
         for task in self.list_tasks():

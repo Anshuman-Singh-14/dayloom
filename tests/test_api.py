@@ -12,6 +12,7 @@ from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import Store
+from dayloom.telegram import Telegram
 from dayloom.voice import Voice
 
 US = "http://127.0.0.1:8765"
@@ -36,7 +37,9 @@ def client(tmp_path, shown, reminders):
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders, backups)
+    voice = Voice(tmp_path)
+    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, telegram)
     with TestClient(app, base_url=US) as client:
         yield client
 
@@ -107,7 +110,10 @@ def test_serves_the_page_without_hiding_the_api(tmp_path, reminders):
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
-    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, tmp_path)
+    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+    app = create_app(
+        store, checker, settings, voice, gemini, sound, reminders, backups, telegram, tmp_path
+    )
 
     with TestClient(app, base_url=US) as client:
         assert client.get("/").text == "the page"
@@ -132,7 +138,7 @@ def test_settings_can_be_read_and_changed(client):
     own = {"id": "1", "name": "Urgent", "color": "#ff0000", "alarm": None}
     levels = {"keep_popups": True, "priorities_on": False, "priorities": [own]}
     new = looks | levels | sound | hours | {"start_with_windows": False, "setup_done": True}
-    new |= {"backups_on": False, "backup_folder": "D:\\"}
+    new |= {"backups_on": False, "telegram_reminders": False, "backup_folder": "D:\\"}
 
     assert client.put("/api/settings", json=new).status_code == 200
     assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422
@@ -182,3 +188,12 @@ def test_backup_and_restore(client):
     assert client.post("/api/backups/restore", json={"name": backup["name"]}).status_code == 204
     assert [task["title"] for task in client.get("/api/tasks").json()] == [LAB["title"]]
     assert client.post("/api/backups/restore", json={"name": "x"}).status_code == 422
+
+
+def test_telegram_needs_a_real_key(client):
+    nothing = {"bot": None, "code": None, "problem": None}
+    assert client.get("/api/telegram").json() == nothing
+    answer = client.put("/api/telegram", json={"key": "my secret"})
+    assert answer.status_code == 422
+    assert "secret" not in answer.text
+    assert client.delete("/api/telegram").json() == nothing

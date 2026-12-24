@@ -38,6 +38,7 @@ class Settings(BaseModel):
     keep_popups: bool = False  # a reminder stays until it is answered, not only while it rings
     priorities_on: bool = True  # turning this off keeps the list, and every task's priority
     priorities: list[Priority] = PRIORITIES
+    telegram_reminders: bool = True  # only used once a bot is connected
     backups_on: bool = True
     backup_folder: str = ""  # empty means next to the database
     # Used when suggesting a free time. The hours are Indian time, and 24 is midnight.

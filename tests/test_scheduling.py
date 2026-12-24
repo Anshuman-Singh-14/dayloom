@@ -16,6 +16,7 @@ from dayloom.settings import Settings, SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import Store, TimeTaken
 from dayloom.timezone import LOCAL
+from dayloom.telegram import Telegram
 from dayloom.voice import Voice
 
 
@@ -162,7 +163,9 @@ def test_the_api_suggests_and_books(store, tmp_path, reminders):
     checker = ReminderChecker(store, print)
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders, backups)
+    voice = Voice(tmp_path)
+    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, telegram)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     urls = [f"/api/tasks/{add(store).id}" for _ in range(2)]
 

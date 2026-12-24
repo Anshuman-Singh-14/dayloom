@@ -6,6 +6,7 @@ import { ReminderFields } from './ReminderFields.tsx'
 import { SoundFields } from './SoundFields.tsx'
 import { SuggestionFields } from './SuggestionFields.tsx'
 import { Switch } from './Switch.tsx'
+import { TelegramFields } from './TelegramFields.tsx'
 import { useAlarms } from './useAlarms.ts'
 import { useGemini } from './useGemini.ts'
 import type { SettingsState } from './useSettings.ts'
@@ -64,6 +65,11 @@ export function SettingsPage({ settings, change, error, onBack }: Props) {
           <h3>Finding a free time</h3>
           <section className="card">
             <SuggestionFields {...fields} />
+          </section>
+
+          <h3>Telegram (optional)</h3>
+          <section className="card">
+            <TelegramFields {...fields} />
           </section>
 
           <h3>Backup</h3>
