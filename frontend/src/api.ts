@@ -4,6 +4,14 @@ export type Task = {
   title: string
   due_at: string | null
   has_time: boolean
+  duration_min: number | null
+  done_at: string | null
+  reminders: { offset_min: number }[]
+}
+
+// What the backend's NewTask model accepts.
+export type NewTask = Pick<Task, 'title' | 'due_at' | 'has_time' | 'duration_min'> & {
+  reminder_offsets_min: number[]
 }
 
 // sure is false when Dayloom had to guess part of the sentence.
@@ -18,6 +26,14 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   throw new Error(reason)
 }
 
+function send<T>(method: string, path: string, body: unknown): Promise<T> {
+  return request(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
+
 // transparency and tint go from 0 to 100.
 export type Settings = { translucent: boolean; transparency: number; tint: number }
 
@@ -26,11 +42,7 @@ export function getSettings(): Promise<Settings> {
 }
 
 export function saveSettings(settings: Settings): Promise<Settings> {
-  return request('/api/settings', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(settings),
-  })
+  return send('PUT', '/api/settings', settings)
 }
 
 export function listTasks(): Promise<Task[]> {
@@ -38,9 +50,13 @@ export function listTasks(): Promise<Task[]> {
 }
 
 export function sendCommand(text: string): Promise<CommandResult> {
-  return request('/api/commands', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-  })
+  return send('POST', '/api/commands', { text })
+}
+
+export function editTask(id: string, edited: NewTask): Promise<Task> {
+  return send('PUT', `/api/tasks/${id}`, edited)
+}
+
+export function changeTask(id: string, change: { done?: boolean; deleted?: boolean }): Promise<void> {
+  return send('PATCH', `/api/tasks/${id}`, change)
 }

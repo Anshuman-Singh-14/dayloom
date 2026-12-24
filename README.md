@@ -5,7 +5,7 @@ A personal planner for Windows, with an assistant called Nozick.
 Type a sentence such as "dbms lab tomorrow 4 pm, remind me 30 min before". Dayloom saves it
 as a task and shows a Windows popup on time.
 
-**Status:** an early version. Tasks can't be edited or deleted yet. The full plan is in
+**Status:** an early version. The full plan is in
 [docs/PLAN.md](docs/PLAN.md).
 
 ## How it fits together
@@ -44,6 +44,9 @@ Then start the app:
 python -m dayloom
 ```
 
+Click a task to edit it, tick it when it's finished, or press × to delete it. A deleted task
+can be brought back with Undo for a few seconds.
+
 Closing the window hides it to the tray and reminders keep working. Click the tray icon to
 open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
 
@@ -60,6 +63,8 @@ While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser
 | `GET /api/tasks` | Lists tasks, soonest first |
 | `POST /api/commands` | Understands a sentence, `{"text": "..."}`, and adds the task. `sure` is false when it had to guess |
 | `POST /api/tasks` | Adds a task. The fields match switchboard's `ActionResult` |
+| `PUT /api/tasks/{id}` | Replaces a task's details. Takes the same fields |
+| `PATCH /api/tasks/{id}` | Ticks off or deletes a task with `{"done": true}` or `{"deleted": true}`. `false` undoes it |
 | `GET` or `PUT /api/settings` | Reads or changes the settings |
 
 The API listens on 127.0.0.1 only and refuses requests from other websites.
@@ -76,6 +81,9 @@ The API listens on 127.0.0.1 only and refuses requests from other websites.
   the app crashes between the two, that reminder is lost.
 - A reminder is marked as missed if it came due while the app was closed, or was noticed
   more than a minute late, e.g. after the laptop slept.
+- Finished and deleted tasks don't remind you. Deleted tasks are only hidden, not erased,
+  so Undo (and one day sync) can work.
+- Editing a task only replaces the reminders that changed, so fixing a typo never repeats one.
 - If a reminder's time has already passed when you add the task, it fires straight away.
 
 ## Develop

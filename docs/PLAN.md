@@ -75,6 +75,14 @@ Typed models, documented in each README.
 5. dayloom window: command box, task list, tray icon. Done when closing the window keeps it running.
 6. Join everything and pin the new module versions. Done when the goal sentence works end to end.
 
+Steps 1 to 6 are finished. These were added afterwards:
+
+7. Manage tasks: edit, tick off, and delete with Undo. Done when a finished or deleted task's reminder no longer fires.
+8. Dependable reminders: start with Windows (a switch in Settings), and Snooze and Done buttons on popups. Done when a reminder fires after a restart without opening Dayloom.
+9. Calendar view: day and week. Done when the week shows correctly and clicking a task edits it.
+10. Habits: repeating items. Done when a habit comes back by itself and can be ticked off each day.
+11. Auto-scheduling: suggest a free time for tasks without one. Done when it never double-books and every suggestion needs approval.
+
 ## NOT NOW
 
 Calendar view, first-run setup, settings panel, habits, auto-slotting, sync, WhatsApp, Gemini, real voice, installer.

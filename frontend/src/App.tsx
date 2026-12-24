@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from 'react'
-import { listTasks, sendCommand, type Task } from './api.ts'
+import { changeTask, editTask, listTasks, sendCommand, type NewTask, type Task } from './api.ts'
 import { formatDue } from './formatDue.ts'
+import { TaskRow } from './TaskRow.tsx'
 import { TitleBar } from './TitleBar.tsx'
 
 export default function App() {
@@ -9,6 +10,7 @@ export default function App() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [guess, setGuess] = useState<Task | null>(null) // a task to double-check
+  const [deleted, setDeleted] = useState<Task | null>(null) // can still be undone
 
   async function reload() {
     setTasks(await listTasks())
@@ -17,6 +19,42 @@ export default function App() {
   useEffect(() => {
     reload().catch((problem) => setError(`Couldn't load your tasks. ${problem.message}`))
   }, [])
+
+  useEffect(() => {
+    if (!deleted) return
+    const timer = setTimeout(() => setDeleted(null), 8000)
+    return () => clearTimeout(timer)
+  }, [deleted])
+
+  async function change(task: Task, what: { done?: boolean; deleted?: boolean }) {
+    setError('')
+    setGuess(null)
+    try {
+      await changeTask(task.id, what)
+      setDeleted(what.deleted ? task : null)
+      await reload()
+    } catch (problem) {
+      setError((problem as Error).message)
+    }
+  }
+
+  async function edit(task: Task, edited: NewTask) {
+    await editTask(task.id, edited) // the edit form shows any problem
+    setGuess(null)
+    await reload()
+  }
+
+  const row = (task: Task) => (
+    <TaskRow
+      key={task.id}
+      task={task}
+      onDone={(done) => change(task, { done })}
+      onDelete={() => change(task, { deleted: true })}
+      onEdit={(edited) => edit(task, edited)}
+    />
+  )
+  const planned = tasks?.filter((task) => !task.done_at)
+  const finished = tasks?.filter((task) => task.done_at) ?? []
 
   async function submit(event: SubmitEvent) {
     event.preventDefault() // a form normally reloads the page
@@ -56,15 +94,22 @@ export default function App() {
             I had to guess. Is this right? {guess.title}, {formatDue(guess)}
           </p>
         )}
-        {tasks?.length === 0 && <p className="empty">Nothing planned yet.</p>}
-        <ul>
-          {tasks?.map((task) => (
-            <li key={task.id}>
-              <span className="title">{task.title}</span>
-              <span className="due">{formatDue(task)}</span>
-            </li>
-          ))}
-        </ul>
+        {deleted && (
+          <p role="status">
+            Deleted “{deleted.title}”.{' '}
+            <button className="undo" onClick={() => change(deleted, { deleted: false })}>
+              Undo
+            </button>
+          </p>
+        )}
+        {planned?.length === 0 && <p className="empty">Nothing planned yet.</p>}
+        <ul>{planned?.map(row)}</ul>
+        {finished.length > 0 && (
+          <details>
+            <summary>Finished ({finished.length})</summary>
+            <ul>{finished.map(row)}</ul>
+          </details>
+        )}
       </main>
     </>
   )

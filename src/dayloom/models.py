@@ -35,8 +35,16 @@ class NewTask(BaseModel):
         return self
 
 
+class TaskChange(BaseModel):
+    """Tick off or delete a task, or undo that. Leave out what should stay the same."""
+
+    done: bool | None = None
+    deleted: bool | None = None
+
+
 class Reminder(BaseModel):
     id: UUID
+    offset_min: int  # minutes before the task is due
     fire_at: datetime
     fired_at: datetime | None = None
     missed: bool = False
@@ -48,6 +56,7 @@ class Task(BaseModel):
     due_at: datetime | None
     has_time: bool
     duration_min: int | None
+    done_at: datetime | None
     updated_at: datetime
     reminders: list[Reminder]
 

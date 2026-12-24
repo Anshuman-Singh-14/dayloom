@@ -1,0 +1,46 @@
+import { expect, test } from 'vitest'
+import type { Task } from './api.ts'
+import { describeReminder, fromDraft, toDraft } from './editing.ts'
+
+const lab: Task = {
+  id: '1',
+  title: 'dbms lab',
+  due_at: '2026-01-08T10:30:12Z',
+  has_time: true,
+  duration_min: null,
+  done_at: null,
+  reminders: [{ offset_min: 30 }],
+}
+
+test('fills the form with Indian time', () => {
+  expect(toDraft(lab)).toEqual({
+    title: 'dbms lab',
+    date: '2026-01-08',
+    time: '16:00',
+    reminders: [30],
+  })
+})
+
+test('a new title leaves the exact time alone', () => {
+  const edited = fromDraft({ ...toDraft(lab), title: 'os lab' }, lab)
+
+  expect(edited).toMatchObject({ title: 'os lab', due_at: lab.due_at, reminder_offsets_min: [30] })
+})
+
+test('a new time is sent as Indian time', () => {
+  const edited = fromDraft({ ...toDraft(lab), time: '17:15' }, lab)
+
+  expect(edited.due_at).toBe('2026-01-08T17:15:00+05:30')
+})
+
+test('without a time there is nothing to remind about', () => {
+  const edited = fromDraft({ ...toDraft(lab), time: '' }, lab)
+
+  expect(edited).toMatchObject({ has_time: false, reminder_offsets_min: [] })
+})
+
+test('describes reminders', () => {
+  expect([0, 30, 60, 90, 2880].map(describeReminder)).toEqual([
+    'When due', '30 min before', '1 hour before', '90 min before', '2 days before',
+  ])
+})

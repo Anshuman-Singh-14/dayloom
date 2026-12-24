@@ -119,3 +119,17 @@ def test_settings_can_be_read_and_changed(client):
     assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422
 
     assert client.get("/api/settings").json() == new
+
+
+def test_a_task_can_be_edited_ticked_off_and_deleted(client):
+    url = f"/api/tasks/{client.post('/api/tasks', json=LAB).json()['id']}"
+
+    assert client.put(url, json=LAB | {"title": "os lab"}).json()["title"] == "os lab"
+    assert client.put(url, json=LAB | {"title": " "}).status_code == 422
+
+    assert client.patch(url, json={"done": True}).status_code == 204
+    assert client.get("/api/tasks").json()[0]["done_at"] is not None
+
+    assert client.patch(url, json={"deleted": True}).status_code == 204
+    assert client.get("/api/tasks").json() == []
+    assert client.put(url, json=LAB).status_code == 404

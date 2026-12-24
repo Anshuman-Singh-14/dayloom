@@ -1,0 +1,74 @@
+import { useState, type SubmitEvent } from 'react'
+import type { NewTask, Task } from './api.ts'
+import { describeReminder, fromDraft, toDraft } from './editing.ts'
+
+const usual = [[], [0], [5], [10], [15], [30], [60], [1440]]
+
+type Props = { task: Task; onSave: (edited: NewTask) => Promise<void>; onClose: () => void }
+
+export function EditTask({ task, onSave, onClose }: Props) {
+  const [draft, setDraft] = useState(() => toDraft(task))
+  const [error, setError] = useState('')
+  const change = (part: Partial<typeof draft>) => setDraft({ ...draft, ...part })
+
+  // A sentence can set any reminders, even several, so offer the task's own ones too.
+  const own = toDraft(task).reminders
+  const choices = usual.some((choice) => `${choice}` === `${own}`) ? usual : [own, ...usual]
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault()
+    try {
+      await onSave(fromDraft(draft, task))
+      onClose()
+    } catch (problem) {
+      setError((problem as Error).message)
+    }
+  }
+
+  return (
+    <form className="edit" onSubmit={submit} onKeyDown={(event) => event.key === 'Escape' && onClose()}>
+      <input
+        autoFocus
+        aria-label="Title"
+        value={draft.title}
+        onChange={(event) => change({ title: event.target.value })}
+      />
+      <div>
+        <input
+          type="date"
+          aria-label="Date"
+          value={draft.date}
+          onChange={(event) => change({ date: event.target.value })}
+        />
+        <input
+          type="time"
+          aria-label="Time"
+          value={draft.time}
+          disabled={!draft.date}
+          onChange={(event) => change({ time: event.target.value })}
+        />
+        <select
+          aria-label="Reminder"
+          value={`${draft.reminders}`}
+          disabled={!draft.date || !draft.time}
+          onChange={(event) =>
+            change({ reminders: event.target.value ? event.target.value.split(',').map(Number) : [] })
+          }
+        >
+          {choices.map((choice) => (
+            <option key={`${choice}`} value={`${choice}`}>
+              {choice.map(describeReminder).join(' and ') || 'No reminder'}
+            </option>
+          ))}
+        </select>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div>
+        <button disabled={!draft.title.trim()}>Save</button>
+        <button type="button" className="quiet-button" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}

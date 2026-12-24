@@ -3,6 +3,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
+from uuid import UUID
 
 from earshot import Utterance
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -11,10 +12,10 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from dayloom.commands import CommandProblem, CommandResult, run_command
-from dayloom.models import NewTask, Task
+from dayloom.models import NewTask, Task, TaskChange
 from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
-from dayloom.store import Store
+from dayloom.store import Store, TaskNotFound
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -63,6 +64,18 @@ def create_app(
     @app.post("/api/tasks", status_code=201)
     def add_task(new: NewTask) -> Task:
         return store.add_task(new, datetime.now(UTC))
+
+    @app.put("/api/tasks/{task_id}")
+    def edit_task(task_id: UUID, new: NewTask) -> Task:
+        return store.edit_task(task_id, new, datetime.now(UTC))
+
+    @app.patch("/api/tasks/{task_id}", status_code=204)
+    def change_task(task_id: UUID, change: TaskChange) -> None:
+        store.change_task(task_id, change, datetime.now(UTC))
+
+    @app.exception_handler(TaskNotFound)
+    def task_not_found(request: Request, problem: TaskNotFound) -> JSONResponse:
+        return JSONResponse({"detail": "That task no longer exists."}, status_code=404)
 
     @app.post("/api/commands", status_code=201)
     def command(new: Command) -> CommandResult:

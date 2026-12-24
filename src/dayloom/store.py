@@ -5,9 +5,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
-from dayloom.models import DueReminder, NewTask, Reminder, Task
+from dayloom.models import DueReminder, NewTask, Reminder, Task, TaskChange
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     has_time     INTEGER NOT NULL,
     duration_min INTEGER,
     updated_at   TEXT NOT NULL,
-    deleted_at   TEXT
+    deleted_at   TEXT,
+    done_at      TEXT
 );
 CREATE TABLE IF NOT EXISTS reminders (
     id         TEXT PRIMARY KEY,
@@ -26,13 +27,48 @@ CREATE TABLE IF NOT EXISTS reminders (
     fired_at   TEXT,
     missed     INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL,
-    deleted_at TEXT
+    deleted_at TEXT,
+    offset_min INTEGER NOT NULL DEFAULT 0
 );
 """
 
 
+class TaskNotFound(Exception):
+    pass
+
+
 def _utc(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="microseconds")
+
+
+def _columns(new: NewTask) -> tuple:
+    return new.title, _utc(new.due_at) if new.due_at else None, new.has_time, new.duration_min
+
+
+def _add_reminders(
+    db: sqlite3.Connection, task_id: str, new: NewTask, offsets: set[int], now: datetime
+) -> None:
+    # A reminder time that has already gone by fires straight away instead.
+    # Using the time as the key stops two of those from firing together.
+    times = {max(new.due_at - timedelta(minutes=offset), now): offset for offset in offsets}
+    db.executemany(
+        "INSERT INTO reminders (id, task_id, fire_at, offset_min, updated_at)"
+        " VALUES (?, ?, ?, ?, ?)",
+        [(str(uuid4()), task_id, _utc(time), offset, _utc(now)) for time, offset in times.items()],
+    )
+
+
+def _upgrade(db: sqlite3.Connection) -> None:
+    """Add the columns that databases made by version 0.1.0 don't have."""
+    if any(column["name"] == "done_at" for column in db.execute("PRAGMA table_info(tasks)")):
+        return
+    db.execute("ALTER TABLE tasks ADD COLUMN done_at TEXT")
+    db.execute("ALTER TABLE reminders ADD COLUMN offset_min INTEGER NOT NULL DEFAULT 0")
+    # julianday counts in days, and a day has 1440 minutes.
+    db.execute(
+        "UPDATE reminders SET offset_min = (SELECT round((julianday(due_at)"
+        " - julianday(fire_at)) * 1440) FROM tasks WHERE tasks.id = task_id)"
+    )
 
 
 class Store:
@@ -41,6 +77,7 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript(SCHEMA)
+            _upgrade(db)
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -55,29 +92,55 @@ class Store:
 
     def add_task(self, new: NewTask, now: datetime) -> Task:
         task_id = str(uuid4())
-        # A reminder time that has already gone by fires straight away instead.
-        # The set stops two of those from firing together.
-        fire_times = {
-            max(new.due_at - timedelta(minutes=offset), now) for offset in new.reminder_offsets_min
-        }
         with self._connect() as db:
             db.execute(
                 "INSERT INTO tasks (id, title, due_at, has_time, duration_min, updated_at)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
-                (
-                    task_id,
-                    new.title,
-                    _utc(new.due_at) if new.due_at else None,
-                    new.has_time,
-                    new.duration_min,
-                    _utc(now),
-                ),
+                (task_id, *_columns(new), _utc(now)),
+            )
+            _add_reminders(db, task_id, new, set(new.reminder_offsets_min), now)
+        return self._get(task_id)
+
+    def edit_task(self, task_id: UUID, new: NewTask, now: datetime) -> Task:
+        """Replace a task's details. Reminders that stay the same don't fire again."""
+        old = self._get(task_id)
+        wanted = set(new.reminder_offsets_min)
+        kept = {r.offset_min for r in old.reminders} & wanted if new.due_at == old.due_at else set()
+        with self._connect() as db:
+            db.execute(
+                "UPDATE tasks SET title = ?, due_at = ?, has_time = ?, duration_min = ?,"
+                " updated_at = ? WHERE id = ?",
+                (*_columns(new), _utc(now), str(task_id)),
             )
             db.executemany(
-                "INSERT INTO reminders (id, task_id, fire_at, updated_at) VALUES (?, ?, ?, ?)",
-                [(str(uuid4()), task_id, _utc(time), _utc(now)) for time in fire_times],
+                "UPDATE reminders SET deleted_at = ?, updated_at = ? WHERE id = ?",
+                [
+                    (_utc(now), _utc(now), str(r.id))
+                    for r in old.reminders
+                    if r.offset_min not in kept
+                ],
             )
-        return next(task for task in self.list_tasks() if str(task.id) == task_id)
+            _add_reminders(db, str(task_id), new, wanted - kept, now)
+        return self._get(task_id)
+
+    def change_task(self, task_id: UUID, change: TaskChange, now: datetime) -> None:
+        """Tick off or delete a task, or undo that. Its reminders stay silent meanwhile."""
+        with self._connect() as db:
+            for column, on in (("done_at", change.done), ("deleted_at", change.deleted)):
+                if on is None:
+                    continue
+                changed = db.execute(
+                    f"UPDATE tasks SET {column} = ?, updated_at = ? WHERE id = ?",
+                    (_utc(now) if on else None, _utc(now), str(task_id)),
+                )
+                if not changed.rowcount:
+                    raise TaskNotFound
+
+    def _get(self, task_id: UUID | str) -> Task:
+        for task in self.list_tasks():
+            if str(task.id) == str(task_id):
+                return task
+        raise TaskNotFound
 
     def list_tasks(self) -> list[Task]:
         """Soonest first, tasks without a date last."""
@@ -102,7 +165,7 @@ class Store:
             claimed = db.execute(
                 "UPDATE reminders SET fired_at = :now, updated_at = :now, missed = fire_at < :missed"
                 " WHERE fired_at IS NULL AND deleted_at IS NULL AND fire_at <= :now"
-                " AND task_id IN (SELECT id FROM tasks WHERE deleted_at IS NULL)"
+                " AND task_id IN (SELECT id FROM tasks WHERE deleted_at IS NULL AND done_at IS NULL)"
                 " RETURNING task_id, fire_at, missed",
                 {"now": _utc(now), "missed": _utc(missed_before)},
             ).fetchall()

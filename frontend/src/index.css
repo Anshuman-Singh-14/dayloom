@@ -56,8 +56,9 @@ h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
 .settings p { margin: 10px 0 0; font-size: 14px; }
 
 form { display: flex; gap: 8px; }
-input, button { font: inherit; border-radius: 8px; padding: 10px 14px; }
-form input { flex: 1; min-width: 0; color: inherit; background: var(--card); border: 1px solid var(--line); }
+input, button, select { font: inherit; border-radius: 8px; padding: 10px 14px; }
+form :is(input, select) { flex: 1; min-width: 0; color: inherit; background: var(--card); border: 1px solid var(--line); }
+option { color: var(--text); background: var(--base); }
 ::placeholder { color: var(--quiet); opacity: 0.8; }
 button { color: var(--on-accent); background: var(--accent); border: 0; font-weight: 600; }
 button:disabled { opacity: 0.5; }
@@ -67,12 +68,26 @@ ul:empty { display: none; }
 ul { list-style: none; margin: 20px 0 0; padding: 0; }
 li {
   display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 12px 2px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
   border-bottom: 1px solid var(--line);
 }
-.title { min-width: 0; overflow-wrap: anywhere; }
+.title { flex: 1; min-width: 0; padding: 2px 0; overflow-wrap: anywhere; }
+button.title { color: inherit; background: none; font-weight: 400; text-align: left; }
+button.title:hover { text-decoration: underline; }
+li > input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.done .title { color: var(--quiet); text-decoration: line-through; }
+.delete { flex: none; display: flex; padding: 8px; color: var(--quiet); background: none; }
+.delete:hover { color: var(--error); }
+.undo { padding: 0 4px; color: inherit; background: none; text-decoration: underline; }
+.edit { flex: 1; flex-direction: column; min-width: 0; }
+.edit > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.edit > div > :is(input, select) { flex: 1 1 150px; }
+.edit p { margin: 0; }
+details { margin-top: 20px; }
+summary { color: var(--quiet); font-size: 14px; }
+details ul { margin-top: 6px; }
 .due { flex: none; color: var(--quiet); font-size: 14px; }
 .empty { color: var(--quiet); }
 [role='alert'] { color: var(--error); }
@@ -102,15 +117,16 @@ li {
 }
 
 /* A pane of glass: barely filled, brighter where light would catch it. */
-.translucent :is(form, ul, .empty, .settings, [role='status']) {
+.translucent :is(main > form, main > ul, details, .empty, .settings, [role='status']) {
   background: linear-gradient(135deg, light-dark(#ffffff70, #ffffff1f), light-dark(#ffffff2e, #ffffff0a) 60%);
   border: 1px solid var(--edge);
   border-radius: 16px;
   box-shadow: inset 0 1px 0 var(--edge), 0 8px 24px light-dark(#00000012, #00000029);
   backdrop-filter: blur(24px) saturate(1.5);
 }
-.translucent form { padding: 10px; }
-.translucent ul { padding: 4px 18px; }
+.translucent main > form { padding: 10px; }
+.translucent main > ul { padding: 4px 18px; }
+.translucent details { padding: 10px 18px; }
 .translucent li:last-child { border-bottom: 0; }
 .translucent .empty { padding: 14px 18px; }
 /* The task list shows behind this one, so it needs thicker glass. */
