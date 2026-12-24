@@ -108,7 +108,7 @@ export default function App() {
       <>
         <TitleBar />
         <main>
-          <Setup settings={settings.settings} change={settings.change} />
+          <Setup settings={settings.settings} change={settings.change} error={settings.error} />
         </main>
       </>
     )

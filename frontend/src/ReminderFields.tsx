@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { addAlarm, testPopup, type Settings } from './api.ts'
 import { describeReminder } from './editing.ts'
+import { Switch } from './Switch.tsx'
 
 const usual = [0, 5, 10, 15, 30, 60]
 
@@ -57,15 +58,11 @@ export function ReminderFields({ settings, change, alarms, onAdded }: Props) {
           ))}
         </select>
       </label>
-      <label>
-        Keep reminders until I dismiss them
-        <input
-          type="checkbox"
-          role="switch"
-          checked={settings.keep_popups}
-          onChange={(event) => change({ keep_popups: event.target.checked })}
-        />
-      </label>
+      <Switch
+        label="Keep reminders until I dismiss them"
+        on={settings.keep_popups}
+        onChange={(keep_popups) => change({ keep_popups })}
+      />
       {error && <p role="alert">{error}</p>}
       <div className="actions">
         <input

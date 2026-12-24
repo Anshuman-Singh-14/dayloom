@@ -48,9 +48,8 @@ h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
 [role='switch']::before { content: ''; display: block; width: 18px; height: 18px; background: #ffffff; border-radius: 50%; transition: translate 0.15s; }
 [role='switch']:checked { background: var(--accent); }
 [role='switch']:checked::before { translate: 20px; }
-:is(.card, .setup) label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.setup label + label { margin-top: 12px; }
-:is(.card, .setup) select { flex: none; width: 112px; padding: 5px 8px; color: inherit; background: var(--card); border: 1px solid var(--line); }
+.card label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card select { flex: none; width: 112px; padding: 5px 8px; color: inherit; background: var(--card); border: 1px solid var(--line); }
 .card .device { width: 55%; text-overflow: ellipsis; }
 .card .actions { padding: 8px 0 14px; border-top: 1px solid var(--line); }
 .card .actions button { padding: 6px 12px; color: inherit; border: 1px solid var(--line); }
@@ -68,10 +67,12 @@ h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
 .gemini div button { padding: 8px 12px; font-size: 14px; }
 .gemini [role='alert'] { color: var(--error); }
 .gemini.connected { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
-.setup .later { margin-top: 12px; }
-.setup { max-width: 420px; margin: 24px auto; padding: 22px; }
-.setup h2 { margin: 0; font-size: 20px; }
-.setup p { margin: 10px 0 18px; color: var(--quiet); }
+.setup { max-width: 540px; margin: 0 auto; }
+.setup small { color: var(--quiet); font-size: 14px; }
+.setup h2 { margin: 2px 0 0; font-size: 26px; font-weight: 600; outline: none; }
+.setup > p:not([role]) { margin: 6px 0 16px; color: var(--quiet); }
+.steps { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
+.steps button:not(.quiet-button) { margin-left: auto; padding: 10px 24px; }
 
 form { display: flex; gap: 8px; }
 input, button, select { font: inherit; border-radius: 8px; padding: 10px 14px; }

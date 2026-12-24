@@ -60,8 +60,8 @@ drawn from its due time, for as long as its duration, or 40 minutes if it's shor
 Closing the window hides it to the tray and reminders keep working. Click the tray icon to
 open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
 
-The first time it opens, Dayloom asks when it may suggest times and how long your tasks usually take.
-Then it offers to connect [Gemini](#gemini-optional), which you can skip.
+The first time it opens, Dayloom shows five short screens: the look, reminders, priorities, finding a
+free time, and [Gemini](#gemini-optional). You can leave them at any point and change everything later.
 
 Settings has these choices:
 
