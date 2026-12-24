@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
+from dayloom.backup import Backups
 from dayloom.gemini import Gemini
 from dayloom.models import NewTask, TaskChange
 from dayloom.reminders import ReminderChecker
@@ -160,7 +161,8 @@ def test_the_api_suggests_and_books(store, tmp_path, reminders):
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
     checker = ReminderChecker(store, print)
     sound = Sound(settings, tmp_path / "sounds")
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders)
+    backups = Backups(store, settings, tmp_path)
+    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders, backups)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     urls = [f"/api/tasks/{add(store).id}" for _ in range(2)]
 

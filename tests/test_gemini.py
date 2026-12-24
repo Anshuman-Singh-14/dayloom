@@ -10,6 +10,7 @@ from earshot import Utterance
 from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
+from dayloom.backup import Backups
 from dayloom.commands import CommandProblem, run_command
 from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
@@ -159,7 +160,8 @@ def test_key_is_checked_encrypted_and_never_shown(google, key_file, store, tmp_p
     gemini = Gemini(key_file, google.url)
     checker = ReminderChecker(store, print)
     sound = Sound(settings, tmp_path / "sounds")
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders)
+    backups = Backups(store, settings, tmp_path)
+    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders, backups)
     page = TestClient(app, base_url="http://127.0.0.1:8765")
     saved = tmp_path / "gemini.key"
     assert page.get("/api/gemini").json() == {"connected": False}

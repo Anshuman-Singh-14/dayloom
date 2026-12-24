@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { changeTask, editTask, listTasks, sendCommand, type NewTask, type Task } from './api.ts'
 import { Calendar } from './Calendar.tsx'
 import { formatDue } from './formatDue.ts'
+import { HistoryPage } from './HistoryPage.tsx'
 import { Priorities } from './Priority.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 import { Setup } from './Setup.tsx'
@@ -25,7 +26,7 @@ export default function App() {
     setText((typed) => `${typed} ${heard}`.trim())
     box.current?.focus()
   })
-  const [inSettings, setInSettings] = useState(false)
+  const [page, setPage] = useState<'tasks' | 'history' | 'settings'>('tasks')
   const [view, setView] = useState<'list' | 'day' | 'week'>('list')
   const [tasks, setTasks] = useState<Task[] | null>(null) // null until loaded
   const [text, setText] = useState('')
@@ -113,18 +114,22 @@ export default function App() {
       </>
     )
   }
-  if (inSettings) {
+  // Clicking the open page's button again goes back to the tasks.
+  const open = (name: 'history' | 'settings') => () => setPage(page === name ? 'tasks' : name)
+  const titleBar = <TitleBar onHistory={open('history')} onSettings={open('settings')} />
+  if (page !== 'tasks') {
+    const back = () => setPage('tasks')
     return (
       <>
-        <TitleBar onSettings={() => setInSettings(false)} />
-        <SettingsPage {...settings} onBack={() => setInSettings(false)} />
+        {titleBar}
+        {page === 'history' ? <HistoryPage onBack={back} /> : <SettingsPage {...settings} onBack={back} />}
       </>
     )
   }
   const { priorities_on, priorities } = settings.settings ?? {}
   return (
     <Priorities value={(priorities_on && priorities) || []}>
-      <TitleBar onSettings={() => setInSettings(true)} />
+      {titleBar}
       <main className={view === 'list' ? undefined : 'wide'}>
         <form onSubmit={submit}>
           <input

@@ -108,3 +108,8 @@ class WindowButtons:
 
     def close(self) -> None:
         self._window.hide()  # to the tray, like closing any other way
+
+    def choose_folder(self) -> str | None:
+        """Ask the user for a folder. None if they cancel."""
+        chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
+        return chosen[0] if chosen else None

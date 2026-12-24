@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
+from dayloom.backup import Backups
 from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
@@ -34,7 +35,8 @@ def client(tmp_path, shown, reminders):
     settings = SettingsFile(tmp_path / "settings.json")
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
     sound = Sound(settings, tmp_path / "sounds")
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders)
+    backups = Backups(store, settings, tmp_path)
+    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders, backups)
     with TestClient(app, base_url=US) as client:
         yield client
 
@@ -104,7 +106,8 @@ def test_serves_the_page_without_hiding_the_api(tmp_path, reminders):
     checker, voice = ReminderChecker(store, print), Voice(tmp_path)
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
     sound = Sound(settings, tmp_path / "sounds")
-    app = create_app(store, checker, settings, voice, gemini, sound, reminders, tmp_path)
+    backups = Backups(store, settings, tmp_path)
+    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, tmp_path)
 
     with TestClient(app, base_url=US) as client:
         assert client.get("/").text == "the page"
@@ -129,6 +132,7 @@ def test_settings_can_be_read_and_changed(client):
     own = {"id": "1", "name": "Urgent", "color": "#ff0000", "alarm": None}
     levels = {"keep_popups": True, "priorities_on": False, "priorities": [own]}
     new = looks | levels | sound | hours | {"start_with_windows": False, "setup_done": True}
+    new |= {"backups_on": False, "backup_folder": "D:\\"}
 
     assert client.put("/api/settings", json=new).status_code == 200
     assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422
@@ -159,3 +163,22 @@ def test_a_priority_can_be_changed_and_stays_with_the_task(client):
     url = f"/api/tasks/{client.post('/api/tasks', json=LAB | {'priority': 'low'}).json()['id']}"
     assert client.put(url, json=LAB | {"priority": "high"}).json()["priority"] == "high"
     assert client.get("/api/tasks").json()[0]["priority"] == "high"
+
+
+def test_history_can_be_searched(client):
+    client.post("/api/tasks", json=LAB)
+
+    [entry] = client.get("/api/history", params={"search": LAB["title"][:3]}).json()["entries"]
+    assert (entry["action"], entry["title"]) == ("Added", LAB["title"])
+    assert client.get("/api/history", params={"day": "2020-01-01"}).json()["entries"] == []
+    assert client.get("/api/history", params={"day": "soon"}).status_code == 422
+
+
+def test_backup_and_restore(client):
+    client.post("/api/tasks", json=LAB)
+    [backup] = client.post("/api/backups").json()["backups"]
+    client.post("/api/tasks", json={"title": "later"})
+
+    assert client.post("/api/backups/restore", json={"name": backup["name"]}).status_code == 204
+    assert [task["title"] for task in client.get("/api/tasks").json()] == [LAB["title"]]
+    assert client.post("/api/backups/restore", json={"name": "x"}).status_code == 422

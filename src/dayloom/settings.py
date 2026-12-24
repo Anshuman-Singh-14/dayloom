@@ -38,6 +38,8 @@ class Settings(BaseModel):
     keep_popups: bool = False  # a reminder stays until it is answered, not only while it rings
     priorities_on: bool = True  # turning this off keeps the list, and every task's priority
     priorities: list[Priority] = PRIORITIES
+    backups_on: bool = True
+    backup_folder: str = ""  # empty means next to the database
     # Used when suggesting a free time. The hours are Indian time, and 24 is midnight.
     suggest_from_hour: int = Field(default=9, ge=0, le=23)
     suggest_until_hour: int = Field(default=21, ge=1, le=24)

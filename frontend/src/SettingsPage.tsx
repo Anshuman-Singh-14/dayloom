@@ -1,4 +1,5 @@
 import { AppearanceFields } from './AppearanceFields.tsx'
+import { BackupFields } from './BackupFields.tsx'
 import { GeminiKey } from './GeminiKey.tsx'
 import { PriorityFields } from './PriorityFields.tsx'
 import { ReminderFields } from './ReminderFields.tsx'
@@ -63,6 +64,11 @@ export function SettingsPage({ settings, change, error, onBack }: Props) {
           <h3>Finding a free time</h3>
           <section className="card">
             <SuggestionFields {...fields} />
+          </section>
+
+          <h3>Backup</h3>
+          <section className="card">
+            <BackupFields {...fields} />
           </section>
         </>
       )}

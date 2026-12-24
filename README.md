@@ -132,6 +132,32 @@ Type a repeat, such as "gym every monday 7 am", "vitamins daily at 9 pm" or "str
 - A reminder can't be earlier than the midnight when the habit comes back, so a daily habit can't
   remind you a day before.
 
+## History
+
+**History**, next to Settings, shows everything that happened to your tasks: added, changed, reminded,
+snoozed, finished, not done, deleted. Search by name, or pick a day.
+
+- Entries are never changed or deleted. They're in the same database as the tasks.
+- Each one keeps the details from that moment. A change shows both, such as "Due: 4 pm → 6 pm".
+- After updating from 0.8.0 or older, it starts with what was known: when tasks were finished,
+  deleted or reminded about.
+
+## Backups
+
+Once a day, Dayloom saves your tasks, history, settings and sounds as a zip file. It keeps the last
+7 days. Under **Settings > Backup** you can choose the folder, back up now, or go back to a backup.
+
+- At first they're in `%LOCALAPPDATA%\Dayloom\backups`. That helps after a mistake, but not if the PC
+  breaks. For that, choose a folder that is also stored somewhere else, such as OneDrive or a USB
+  drive. Anyone who can open that folder can read your tasks.
+- Going back to a backup first saves what you have now, so it can be undone. History is only added
+  to, and a reminder that already rang doesn't ring again.
+- `history.csv` in the same folder has the whole history and opens in Excel. If it's open during a
+  backup, it's updated the next time.
+- Your Gemini key isn't included, because it only works on this PC. The speech model isn't either.
+
+**On a new PC:** install Dayloom, choose the same folder, and pick a backup to go back to.
+
 ## Finding a free time
 
 Tasks without a time have a **Find a time** button in the list. Dayloom suggests a free time, and

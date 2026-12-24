@@ -1,8 +1,9 @@
 // pywebview adds this. The methods are WindowButtons in frame.py.
 type WindowButtons = Record<'minimize' | 'toggle_maximize' | 'close', () => Promise<void>>
+type WindowMethods = WindowButtons & { choose_folder: () => Promise<string | null> }
 declare global {
   interface Window {
-    pywebview?: { api: WindowButtons }
+    pywebview?: { api: WindowMethods }
   }
 }
 
@@ -12,8 +13,10 @@ const buttons: { action: keyof WindowButtons; label: string; icon: string }[] = 
   { action: 'close', label: 'Close to tray', icon: 'M0 0l10 10M10 0L0 10' },
 ]
 
-/** onSettings is left out during the first-run questions. */
-export function TitleBar({ onSettings }: { onSettings?: () => void }) {
+type Props = { onHistory?: () => void; onSettings?: () => void }
+
+/** History and Settings are left out during the first-run questions. */
+export function TitleBar({ onHistory, onSettings }: Props) {
   return (
     <header>
       <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
@@ -22,6 +25,11 @@ export function TitleBar({ onSettings }: { onSettings?: () => void }) {
         <path d="M10 40h44v5H10z" fill="#b26bff" />
       </svg>
       <h1>Dayloom</h1>
+      {onHistory && (
+        <button className="quiet-button" onClick={onHistory}>
+          History
+        </button>
+      )}
       {onSettings && (
         <button className="quiet-button" onClick={onSettings}>
           Settings

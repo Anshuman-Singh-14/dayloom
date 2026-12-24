@@ -1,7 +1,7 @@
 import mimetypes
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -10,11 +10,13 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import AwareDatetime, BaseModel, SecretStr
+from pydantic import AwareDatetime, BaseModel, PositiveInt, SecretStr
 
 from dayloom import popups
+from dayloom.backup import BackupProblem, Backups, BackupStatus
 from dayloom.commands import CommandProblem, CommandResult, run_command
 from dayloom.gemini import Gemini, GeminiProblem, GeminiStatus
+from dayloom.history import HistoryPage
 from dayloom.models import NewTask, ScheduledTime, Suggestion, Task, TaskChange
 from dayloom.popups import Popup, Popups
 from dayloom.reminders import ReminderChecker
@@ -38,6 +40,10 @@ class Command(BaseModel):
     text: str
 
 
+class ChosenBackup(BaseModel):
+    name: str
+
+
 class GeminiKey(BaseModel):
     key: SecretStr  # shown as ***** if it is ever printed
 
@@ -54,12 +60,15 @@ def create_app(
     gemini: Gemini,
     sound: Sound,
     reminders: Popups,
+    backups: Backups,
     web_folder: Path = WEB_FOLDER,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         checker.start()
+        backups.start()
         yield
+        backups.stop()
         checker.stop()
 
     app = FastAPI(title="Dayloom", lifespan=lifespan)
@@ -122,6 +131,33 @@ def create_app(
             return run_command(utterance, store, settings.current, gemini)
         except CommandProblem as problem:
             raise HTTPException(422, str(problem)) from None
+
+    @app.get("/api/history")
+    def read_history(
+        search: str = "", day: date | None = None, limit: PositiveInt = 100
+    ) -> HistoryPage:
+        return store.read_history(settings.current.priorities, search.strip(), day, limit)
+
+    @app.get("/api/backups")
+    def backup_status() -> BackupStatus:
+        return backups.status()
+
+    @app.post("/api/backups", status_code=201)
+    def back_up() -> BackupStatus:
+        backups.make(datetime.now(UTC))
+        return backups.status()
+
+    @app.post("/api/backups/restore", status_code=204)
+    def restore(chosen: ChosenBackup) -> None:
+        backups.restore(chosen.name, datetime.now(UTC))
+
+    @app.post("/api/backups/open", status_code=204)
+    def open_backups() -> None:
+        backups.open_folder()
+
+    @app.exception_handler(BackupProblem)
+    def backup_problem(request: Request, problem: BackupProblem) -> JSONResponse:
+        return JSONResponse({"detail": str(problem)}, status_code=422)
 
     @app.get("/api/settings")
     def get_settings() -> Settings:

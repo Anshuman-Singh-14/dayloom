@@ -7,6 +7,7 @@ from pathlib import Path
 
 from dayloom import popups, single_copy, startup
 from dayloom.api import WEB_FOLDER, create_app
+from dayloom.backup import Backups
 from dayloom.desktop import draw_icon, run_window
 from dayloom.gemini import Gemini
 from dayloom.popup_window import PopupWindow
@@ -67,7 +68,8 @@ def main() -> None:
         checker = ReminderChecker(store, popups.show_reminder)
         gemini = Gemini(SecretFile(folder / "gemini.key"))
         voice = Voice(folder / "voice", microphone=sound)
-        app = create_app(store, checker, settings, voice, gemini, sound, reminders)
+        backups = Backups(store, settings, folder)
+        app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups)
         with running(app) as url:
             run_window(url, icon_file, settings, reminders, hidden)
 

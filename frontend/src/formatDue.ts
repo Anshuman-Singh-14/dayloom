@@ -9,7 +9,19 @@ const day = new Intl.DateTimeFormat('en-IN', {
 })
 const time = new Intl.DateTimeFormat('en-IN', { timeZone, hour: 'numeric', minute: '2-digit' })
 
+const fullDay = new Intl.DateTimeFormat('en-IN', { timeZone, dateStyle: 'full' })
+
 export const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+/** For example "Thursday, 24 December 2026". */
+export function formatDay(at: string): string {
+  return fullDay.format(new Date(at))
+}
+
+/** For example "4:00 pm". */
+export function formatTime(at: string): string {
+  return time.format(new Date(at))
+}
 
 /** For example "9 am". Hours go from 0 to 24. */
 export function formatHour(hour: number): string {

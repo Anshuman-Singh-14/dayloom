@@ -3,16 +3,17 @@
 import json
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from contextlib import closing, contextmanager
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from threading import Lock
 from uuid import UUID, uuid4
 
+from dayloom import history
 from dayloom.habits import earliest_reminder, next_due, start_of_day, usual_reminder
 from dayloom.models import DueReminder, NewTask, Reminder, Suggestion, Task, TaskChange
 from dayloom.scheduling import find_time, length_of
-from dayloom.settings import Settings
+from dayloom.settings import Priority, Settings
 from dayloom.timezone import LOCAL
 
 SCHEMA = """
@@ -125,6 +126,7 @@ class Store:
         with self._connect() as db:
             db.executescript(SCHEMA)
             _upgrade(db)
+            history.start(db, _utc(datetime.now(UTC)))
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
@@ -143,6 +145,7 @@ class Store:
             task_id = _insert(db, new, now)
             # A reminder time that has already gone by fires straight away instead.
             _add_reminders(db, task_id, new, set(new.reminder_offsets_min), now, earliest=now)
+            history.record(db, _utc(now), "added", task_id)
         return self._get(task_id)
 
     def edit_task(self, task_id: UUID, new: NewTask, now: datetime) -> Task:
@@ -152,6 +155,7 @@ class Store:
         wanted = set(new.reminder_offsets_min)
         kept = {r.offset_min for r in old.reminders} & wanted if new.due_at == old.due_at else set()
         with self._connect() as db:
+            before = history.details_of(db, str(task_id))
             db.execute(
                 "UPDATE tasks SET title = ?, due_at = ?, has_time = ?, duration_min = ?,"
                 " repeat_days = ?, priority = ?, updated_at = ? WHERE id = ?",
@@ -166,6 +170,7 @@ class Store:
                 ],
             )
             _add_reminders(db, str(task_id), new, wanted - kept, now, earliest=now)
+            history.record(db, _utc(now), "changed", str(task_id), before)
         return self._get(task_id)
 
     def suggest_time(
@@ -194,24 +199,31 @@ class Store:
     def change_task(self, task_id: UUID, change: TaskChange, now: datetime) -> None:
         """Tick off or delete a task, or undo that. Its reminders stay silent meanwhile."""
         with self._connect() as db:
-            for column, on in (("done_at", change.done), ("deleted_at", change.deleted)):
-                if on is None:
+            task = db.execute("SELECT * FROM tasks WHERE id = ?", (str(task_id),)).fetchone()
+            if task is None:
+                raise TaskNotFound
+            for column, on, yes, no in (
+                ("done_at", change.done, "finished", "unfinished"),
+                ("deleted_at", change.deleted, "deleted", "restored"),
+            ):
+                if on is None or on == bool(task[column]):
                     continue
-                changed = db.execute(
+                db.execute(
                     f"UPDATE tasks SET {column} = ?, updated_at = ? WHERE id = ?",
                     (_utc(now) if on else None, _utc(now), str(task_id)),
                 )
-                if not changed.rowcount:
-                    raise TaskNotFound
+                history.record(db, _utc(now), yes if on else no, str(task_id))
 
     def snooze(self, reminder_id: UUID, until: datetime, now: datetime) -> None:
         """Let a reminder fire once more. Does nothing if an edit has replaced it since."""
         with self._connect() as db:
-            db.execute(
+            snoozed = db.execute(
                 "UPDATE reminders SET fire_at = ?, fired_at = NULL, updated_at = ?"
-                " WHERE id = ? AND deleted_at IS NULL",
+                " WHERE id = ? AND deleted_at IS NULL RETURNING task_id",
                 (_utc(until), _utc(now), str(reminder_id)),
-            )
+            ).fetchall()
+            for (task_id,) in snoozed:
+                history.record(db, _utc(now), "snoozed", task_id, snoozed_until=_utc(until))
 
     def _get(self, task_id: UUID | str) -> Task:
         for task in self.list_tasks():
@@ -256,6 +268,8 @@ class Store:
                     {"now": _utc(now), "id": str(old.id)},
                 )
                 if moved.rowcount:
+                    if old.done_at is None:
+                        history.record(db, _utc(now), "skipped", str(old.id))
                     today = start_of_day(now.astimezone(LOCAL).date())
                     _add_reminders(db, _insert(db, new, now), new, offsets, now, earliest=today)
 
@@ -278,4 +292,63 @@ class Store:
                     "SELECT title, due_at, priority FROM tasks WHERE id = ?", (reminder["task_id"],)
                 ).fetchone()
                 due.append(DueReminder(**reminder, **task))
+                action = "missed" if reminder["missed"] else "reminded"
+                history.record(db, _utc(now), action, reminder["task_id"])
         return due
+
+    def read_history(
+        self,
+        priorities: list[Priority],
+        search: str = "",
+        day: date | None = None,
+        limit: int = 100,
+    ) -> history.HistoryPage:
+        with self._connect() as db:
+            return history.read(db, priorities, search, day, limit)
+
+    def write_history(self, path: Path, priorities: list[Priority]) -> None:
+        with self._connect() as db:
+            history.write_csv(db, priorities, path)
+
+    def copy_to(self, path: Path) -> None:
+        """Copy the whole database. Safe while it is being used."""
+        with closing(sqlite3.connect(self._path)) as db, closing(sqlite3.connect(path)) as copy:
+            db.backup(copy)
+
+    @staticmethod
+    def check(path: Path) -> None:
+        """Raises sqlite3.DatabaseError if a file isn't a healthy Dayloom database."""
+        with closing(sqlite3.connect(path)) as db:
+            if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                raise sqlite3.DatabaseError("damaged")
+            db.execute("SELECT id FROM tasks")
+
+    def restore_from(self, path: Path, made_at: datetime, now: datetime) -> None:
+        """Replace all tasks with the ones in a copy. History is only added to."""
+        Store(path)  # brings a copy from an older version up to date
+        # The default way of connecting can't attach a second database.
+        with closing(sqlite3.connect(self._path, autocommit=True)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("ATTACH ? AS old", (str(path),))
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                # A reminder that has fired since then must not fire twice.
+                db.execute(
+                    "UPDATE old.reminders AS r SET fired_at = n.fired_at, missed = n.missed"
+                    " FROM main.reminders AS n"
+                    " WHERE n.id = r.id AND n.fired_at IS NOT NULL AND r.fired_at IS NULL"
+                )
+                for table in ("tasks", "reminders", "history"):
+                    if table != "history":
+                        db.execute(f"DELETE FROM main.{table}")
+                    info = db.execute(f"PRAGMA main.table_info({table})")
+                    columns = ", ".join(column["name"] for column in info)
+                    db.execute(
+                        f"INSERT OR IGNORE INTO main.{table} ({columns})"
+                        f" SELECT {columns} FROM old.{table}"
+                    )
+                history.record_restore(db, _utc(now), made_at)
+                db.execute("COMMIT")
+            except BaseException:
+                db.execute("ROLLBACK")
+                raise

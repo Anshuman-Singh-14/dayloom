@@ -57,6 +57,8 @@ export type Settings = {
   keep_popups: boolean
   priorities_on: boolean
   priorities: Priority[]
+  backups_on: boolean
+  backup_folder: string // empty means next to the database
   suggest_from_hour: number
   suggest_until_hour: number
   usual_length_min: number
@@ -69,6 +71,40 @@ export function getSettings(): Promise<Settings> {
 
 export function saveSettings(settings: Settings): Promise<Settings> {
   return send('PUT', '/api/settings', settings)
+}
+
+// action and details are already in words.
+export type History = {
+  entries: { id: string; at: string; action: string; title: string; details: string }[]
+  more: boolean // there are older ones
+}
+
+/** day is like "2026-12-24", or empty for every day. */
+export function getHistory(search: string, day: string, limit: number): Promise<History> {
+  const query = new URLSearchParams({ search, limit: `${limit}`, ...(day && { day }) })
+  return request(`/api/history?${query}`)
+}
+
+export type Backups = {
+  folder: string
+  backups: { name: string; made_at: string; before_restore: boolean }[] // newest first
+  problem: string | null // why the last daily backup failed
+}
+
+export function getBackups(): Promise<Backups> {
+  return request('/api/backups')
+}
+
+export function makeBackup(): Promise<Backups> {
+  return request('/api/backups', { method: 'POST' })
+}
+
+export function restoreBackup(name: string): Promise<void> {
+  return send('POST', '/api/backups/restore', { name })
+}
+
+export function openBackups(): Promise<void> {
+  return request('/api/backups/open', { method: 'POST' })
 }
 
 export type SoundDevices = { microphones: string[]; speakers: string[] }
