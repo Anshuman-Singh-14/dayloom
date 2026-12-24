@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react'
 import type { NewTask, Task } from './api.ts'
 import { describeReminder, fromDraft, toDraft } from './editing.ts'
+import { weekdays } from './formatDue.ts'
 
 const usual = [[], [0], [5], [10], [15], [30], [60], [1440]]
 
@@ -61,6 +62,26 @@ export function EditTask({ task, onSave, onClose }: Props) {
             </option>
           ))}
         </select>
+      </div>
+      <div role="group" aria-label="Repeat every" className="repeat">
+        <span>Repeat</span>
+        {weekdays.map((name, day) => {
+          const on = draft.repeat.includes(day)
+          return (
+            <button
+              key={name}
+              type="button"
+              className="quiet-button"
+              aria-pressed={on}
+              disabled={!draft.date}
+              onClick={() =>
+                change({ repeat: on ? draft.repeat.filter((d) => d !== day) : [...draft.repeat, day].sort() })
+              }
+            >
+              {name}
+            </button>
+          )
+        })}
       </div>
       {error && <p role="alert">{error}</p>}
       <div>

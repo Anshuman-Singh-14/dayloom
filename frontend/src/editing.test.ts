@@ -8,6 +8,7 @@ const lab: Task = {
   due_at: '2026-01-08T10:30:12Z',
   has_time: true,
   duration_min: null,
+  repeat_days: [],
   done_at: null,
   reminders: [{ offset_min: 30 }],
 }
@@ -18,6 +19,7 @@ test('fills the form with Indian time', () => {
     date: '2026-01-08',
     time: '16:00',
     reminders: [30],
+    repeat: [],
   })
 })
 
@@ -37,6 +39,13 @@ test('without a time there is nothing to remind about', () => {
   const edited = fromDraft({ ...toDraft(lab), time: '' }, lab)
 
   expect(edited).toMatchObject({ has_time: false, reminder_offsets_min: [] })
+})
+
+test('repeating days are sent, but not without a date', () => {
+  const gym = { ...toDraft(lab), repeat: [0, 3] }
+
+  expect(fromDraft(gym, lab).repeat_days).toEqual([0, 3])
+  expect(fromDraft({ ...gym, date: '' }, lab).repeat_days).toEqual([])
 })
 
 test('describes reminders', () => {

@@ -1,7 +1,7 @@
 import type { NewTask, Task } from './api.ts'
 
 /** What the edit form holds. Browsers want dates as "2026-01-08" and times as "16:00". */
-export type Draft = { title: string; date: string; time: string; reminders: number[] }
+export type Draft = { title: string; date: string; time: string; reminders: number[]; repeat: number[] }
 
 // Swedish dates happen to be written exactly the way the date box wants them.
 const local = new Intl.DateTimeFormat('sv-SE', {
@@ -13,11 +13,11 @@ const local = new Intl.DateTimeFormat('sv-SE', {
 export function toDraft(task: Task): Draft {
   const [date, time] = task.due_at ? local.format(new Date(task.due_at)).split(' ') : ['', '']
   const reminders = task.reminders.map((reminder) => reminder.offset_min)
-  return { title: task.title, date, time: task.has_time ? time : '', reminders }
+  return { title: task.title, date, time: task.has_time ? time : '', reminders, repeat: task.repeat_days }
 }
 
 export function fromDraft(draft: Draft, task: Task): NewTask {
-  const { title, date, time, reminders } = draft
+  const { title, date, time, reminders, repeat } = draft
   const old = toDraft(task)
   // Keep the exact old time if it wasn't touched, because the form drops the seconds.
   const sameTime = date === old.date && time === old.time
@@ -29,6 +29,7 @@ export function fromDraft(draft: Draft, task: Task): NewTask {
     due_at: sameTime ? task.due_at : due_at,
     has_time,
     duration_min: task.duration_min,
+    repeat_days: date ? repeat : [],
     reminder_offsets_min: has_time ? reminders : [],
   }
 }

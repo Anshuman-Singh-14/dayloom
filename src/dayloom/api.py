@@ -15,7 +15,7 @@ from dayloom.commands import CommandProblem, CommandResult, run_command
 from dayloom.models import NewTask, Task, TaskChange
 from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
-from dayloom.store import Store, TaskNotFound
+from dayloom.store import ReminderTooEarly, Store, TaskNotFound
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -23,6 +23,9 @@ WEB_FOLDER = Path(__file__).parent / "web"  # made by "npm run build"
 
 # Some Windows programs register .js as plain text, and browsers refuse to run that.
 mimetypes.add_type("text/javascript", ".js")
+
+
+TOO_EARLY = "It repeats too often for a reminder that early. Pick a later reminder."
 
 
 class Command(BaseModel):
@@ -76,6 +79,10 @@ def create_app(
     @app.exception_handler(TaskNotFound)
     def task_not_found(request: Request, problem: TaskNotFound) -> JSONResponse:
         return JSONResponse({"detail": "That task no longer exists."}, status_code=404)
+
+    @app.exception_handler(ReminderTooEarly)
+    def reminder_too_early(request: Request, problem: ReminderTooEarly) -> JSONResponse:
+        return JSONResponse({"detail": TOO_EARLY}, status_code=422)
 
     @app.post("/api/commands", status_code=201)
     def command(new: Command) -> CommandResult:

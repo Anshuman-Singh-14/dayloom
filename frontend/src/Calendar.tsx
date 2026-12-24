@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { NewTask, Task } from './api.ts'
-import { addDays, layOut, today, weekOf } from './calendar.ts'
+import { addDays, isOn, layOut, today, weekOf } from './calendar.ts'
 import { EditTask } from './EditTask.tsx'
 import { toDraft } from './editing.ts'
 import { formatDue } from './formatDue.ts'
@@ -32,12 +32,16 @@ export function Calendar({ tasks, view, onEdit }: Props) {
   const editing = tasks.find((task) => task.id === editingId)
   const undated = tasks.filter((task) => !task.due_at && !task.done_at).length
   const on = (date: string, timed: boolean) =>
-    tasks.filter((task) => task.has_time === timed && toDraft(task).date === date)
+    tasks.filter((task) => task.has_time === timed && isOn(task, date))
 
-  const button = (task: Task, style?: React.CSSProperties) => (
+  const look = (task: Task, date: string) => {
+    if (toDraft(task).date !== date) return 'event later' // a habit that will come back
+    return task.done_at ? 'event done' : 'event'
+  }
+  const button = (task: Task, date: string, style?: React.CSSProperties) => (
     <button
       key={task.id}
-      className={task.done_at ? 'event done' : 'event'}
+      className={look(task, date)}
       style={style}
       title={`${task.title}, ${formatDue(task)}`}
       onClick={() => setEditingId(task.id)}
@@ -76,7 +80,7 @@ export function Calendar({ tasks, view, onEdit }: Props) {
           {days.map((date) => (
             <div key={date} className="day-top">
               <h2 className={date === today() ? 'today' : undefined}>{heading.format(new Date(date))}</h2>
-              {on(date, false).map((task) => button(task))}
+              {on(date, false).map((task) => button(task, date))}
             </div>
           ))}
         </div>
@@ -91,7 +95,7 @@ export function Calendar({ tasks, view, onEdit }: Props) {
           {days.map((date) => (
             <div key={date} className="day-column">
               {layOut(on(date, true)).map(({ task, start, length, lane, lanes }) =>
-                button(task, {
+                button(task, date, {
                   top: `${(start / 1440) * 100}%`,
                   height: `${(length / 1440) * 100}%`,
                   left: `${(lane / lanes) * 100}%`,

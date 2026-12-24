@@ -1,14 +1,23 @@
 import { expect, test } from 'vitest'
 import type { Task } from './api.ts'
-import { addDays, layOut, today, weekOf } from './calendar.ts'
+import { addDays, isOn, layOut, today, weekOf } from './calendar.ts'
 
 /** A task on 8 January at an Indian time. */
 function at(time: string, duration_min: number | null = null): Task {
   const due_at = new Date(`2026-01-08T${time}:00+05:30`).toISOString()
-  return { id: time, title: time, due_at, has_time: true, duration_min, done_at: null, reminders: [] }
+  return { id: time, title: time, due_at, has_time: true, duration_min, repeat_days: [], done_at: null, reminders: [] }
 }
 
 const places = (tasks: Task[]) => layOut(tasks).map((b) => [b.task.title, b.lane, b.lanes])
+
+test('a habit shows on its next day and every repeat after it', () => {
+  const gym = { ...at('07:00'), repeat_days: [0, 3] } // 8 January is a Thursday
+  const days = [...weekOf('2026-01-08'), ...weekOf('2026-01-12')]
+
+  expect(days.filter((day) => isOn(gym, day))).toEqual(['2026-01-08', '2026-01-12', '2026-01-15'])
+  expect(days.filter((day) => isOn(at('07:00'), day))).toEqual(['2026-01-08'])
+  expect(isOn({ ...gym, due_at: null, repeat_days: [] }, '2026-01-08')).toBe(false)
+})
 
 test('today follows the Indian calendar', () => {
   expect(today(new Date('2026-01-07T18:29:00Z'))).toBe('2026-01-07')

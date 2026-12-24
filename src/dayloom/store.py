@@ -1,5 +1,6 @@
 """All database access. Times are stored as UTC text, which sorts in time order."""
 
+import json
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -7,7 +8,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from dayloom.habits import earliest_reminder, next_due, start_of_day
 from dayloom.models import DueReminder, NewTask, Reminder, Task, TaskChange
+from dayloom.timezone import LOCAL
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -18,7 +21,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     duration_min INTEGER,
     updated_at   TEXT NOT NULL,
     deleted_at   TEXT,
-    done_at      TEXT
+    done_at      TEXT,
+    repeat_days  TEXT NOT NULL DEFAULT '[]'
 );
 CREATE TABLE IF NOT EXISTS reminders (
     id         TEXT PRIMARY KEY,
@@ -37,20 +41,47 @@ class TaskNotFound(Exception):
     pass
 
 
+class ReminderTooEarly(Exception):
+    """A habit's reminder would be due before the habit has come back."""
+
+
 def _utc(moment: datetime) -> str:
     return moment.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 def _columns(new: NewTask) -> tuple:
-    return new.title, _utc(new.due_at) if new.due_at else None, new.has_time, new.duration_min
+    due_at = _utc(new.due_at) if new.due_at else None
+    repeat_days = json.dumps(sorted(set(new.repeat_days)))
+    return new.title, due_at, new.has_time, new.duration_min, repeat_days
+
+
+def _check_reminders(new: NewTask) -> None:
+    if new.repeat_days and new.reminder_offsets_min:
+        if max(new.reminder_offsets_min) > earliest_reminder(new.due_at, new.repeat_days):
+            raise ReminderTooEarly
+
+
+def _insert(db: sqlite3.Connection, new: NewTask, now: datetime) -> str:
+    task_id = str(uuid4())
+    db.execute(
+        "INSERT INTO tasks (id, title, due_at, has_time, duration_min, repeat_days, updated_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (task_id, *_columns(new), _utc(now)),
+    )
+    return task_id
 
 
 def _add_reminders(
-    db: sqlite3.Connection, task_id: str, new: NewTask, offsets: set[int], now: datetime
+    db: sqlite3.Connection,
+    task_id: str,
+    new: NewTask,
+    offsets: set[int],
+    now: datetime,
+    earliest: datetime,
 ) -> None:
-    # A reminder time that has already gone by fires straight away instead.
+    # A reminder time before the earliest one allowed is moved up to it.
     # Using the time as the key stops two of those from firing together.
-    times = {max(new.due_at - timedelta(minutes=offset), now): offset for offset in offsets}
+    times = {max(new.due_at - timedelta(minutes=offset), earliest): offset for offset in offsets}
     db.executemany(
         "INSERT INTO reminders (id, task_id, fire_at, offset_min, updated_at)"
         " VALUES (?, ?, ?, ?, ?)",
@@ -59,9 +90,13 @@ def _add_reminders(
 
 
 def _upgrade(db: sqlite3.Connection) -> None:
-    """Add the columns that databases made by version 0.1.0 don't have."""
-    if any(column["name"] == "done_at" for column in db.execute("PRAGMA table_info(tasks)")):
+    """Add the columns that databases made by older versions don't have."""
+    columns = {column["name"] for column in db.execute("PRAGMA table_info(tasks)")}
+    if "repeat_days" not in columns:  # before 0.5.0
+        db.execute("ALTER TABLE tasks ADD COLUMN repeat_days TEXT NOT NULL DEFAULT '[]'")
+    if "done_at" in columns:
         return
+    # Version 0.1.0
     db.execute("ALTER TABLE tasks ADD COLUMN done_at TEXT")
     db.execute("ALTER TABLE reminders ADD COLUMN offset_min INTEGER NOT NULL DEFAULT 0")
     # julianday counts in days, and a day has 1440 minutes.
@@ -91,25 +126,23 @@ class Store:
             db.close()
 
     def add_task(self, new: NewTask, now: datetime) -> Task:
-        task_id = str(uuid4())
+        _check_reminders(new)
         with self._connect() as db:
-            db.execute(
-                "INSERT INTO tasks (id, title, due_at, has_time, duration_min, updated_at)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (task_id, *_columns(new), _utc(now)),
-            )
-            _add_reminders(db, task_id, new, set(new.reminder_offsets_min), now)
+            task_id = _insert(db, new, now)
+            # A reminder time that has already gone by fires straight away instead.
+            _add_reminders(db, task_id, new, set(new.reminder_offsets_min), now, earliest=now)
         return self._get(task_id)
 
     def edit_task(self, task_id: UUID, new: NewTask, now: datetime) -> Task:
         """Replace a task's details. Reminders that stay the same don't fire again."""
+        _check_reminders(new)
         old = self._get(task_id)
         wanted = set(new.reminder_offsets_min)
         kept = {r.offset_min for r in old.reminders} & wanted if new.due_at == old.due_at else set()
         with self._connect() as db:
             db.execute(
                 "UPDATE tasks SET title = ?, due_at = ?, has_time = ?, duration_min = ?,"
-                " updated_at = ? WHERE id = ?",
+                " repeat_days = ?, updated_at = ? WHERE id = ?",
                 (*_columns(new), _utc(now), str(task_id)),
             )
             db.executemany(
@@ -120,7 +153,7 @@ class Store:
                     if r.offset_min not in kept
                 ],
             )
-            _add_reminders(db, str(task_id), new, wanted - kept, now)
+            _add_reminders(db, str(task_id), new, wanted - kept, now, earliest=now)
         return self._get(task_id)
 
     def change_task(self, task_id: UUID, change: TaskChange, now: datetime) -> None:
@@ -161,9 +194,35 @@ class Store:
                 "SELECT * FROM reminders WHERE deleted_at IS NULL ORDER BY fire_at"
             ).fetchall()
         return [
-            Task(**task, reminders=[Reminder(**r) for r in reminders if r["task_id"] == task["id"]])
+            Task(
+                **{**task, "repeat_days": json.loads(task["repeat_days"])},
+                reminders=[Reminder(**r) for r in reminders if r["task_id"] == task["id"]],
+            )
             for task in tasks
         ]
+
+    def bring_back_habits(self, now: datetime) -> None:
+        """Once a habit's day is over, make a new task for its next day.
+
+        The repeat moves to the new task, so a habit can never come back twice.
+        """
+        for old in self.list_tasks():
+            due_at = next_due(old.due_at, old.repeat_days, now) if old.repeat_days else None
+            if due_at is None:
+                continue
+            offsets = {r.offset_min for r in old.reminders}
+            new = NewTask(**{**old.model_dump(include=set(NewTask.model_fields)), "due_at": due_at})
+            with self._connect() as db:
+                moved = db.execute(
+                    # A day that wasn't ticked off is dropped, so they don't pile up.
+                    "UPDATE tasks SET repeat_days = '[]', updated_at = :now,"
+                    " deleted_at = iif(done_at IS NULL, :now, NULL)"
+                    " WHERE id = :id AND deleted_at IS NULL AND repeat_days != '[]'",
+                    {"now": _utc(now), "id": str(old.id)},
+                )
+                if moved.rowcount:
+                    today = start_of_day(now.astimezone(LOCAL).date())
+                    _add_reminders(db, _insert(db, new, now), new, offsets, now, earliest=today)
 
     def claim_due_reminders(self, now: datetime, missed_before: datetime) -> list[DueReminder]:
         """Mark due reminders as fired and return them.

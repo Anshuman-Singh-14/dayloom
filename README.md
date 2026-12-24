@@ -64,6 +64,18 @@ Settings has two switches:
 
 The choices are saved in `settings.json` next to the database.
 
+## Habits
+
+Type a repeat, such as "gym every monday 7 am", "vitamins daily at 9 pm" or "stretch on weekdays
+8 am". You can also pick the days when you edit a task.
+
+- After midnight, a habit comes back on its next day, ready to tick off again.
+- A day you ticked stays under Finished. A day you didn't is dropped, so they don't pile up.
+- Editing a habit changes it from then on. Deleting it stops it.
+- In the calendar, days it will come back on have a dashed border.
+- A reminder can't be earlier than the midnight when the habit comes back, so a daily habit can't
+  remind you a day before.
+
 ## API
 
 While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser.

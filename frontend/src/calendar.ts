@@ -19,6 +19,13 @@ export function weekOf(day: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(day, i - sinceMonday))
 }
 
+/** Whether a task belongs on a day. A habit also shows on the days it will come back. */
+export function isOn(task: Task, day: string): boolean {
+  const due = toDraft(task).date
+  const weekday = (new Date(day).getUTCDay() + 6) % 7
+  return due === day || (due !== '' && due < day && task.repeat_days.includes(weekday))
+}
+
 /** Where to draw a task. Times are in minutes since midnight. */
 export type Block = { task: Task; start: number; length: number; lane: number; lanes: number }
 

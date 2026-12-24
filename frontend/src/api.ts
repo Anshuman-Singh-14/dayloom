@@ -5,12 +5,13 @@ export type Task = {
   due_at: string | null
   has_time: boolean
   duration_min: number | null
+  repeat_days: number[] // 0 is Monday; empty if it doesn't repeat
   done_at: string | null
   reminders: { offset_min: number }[]
 }
 
 // What the backend's NewTask model accepts.
-export type NewTask = Pick<Task, 'title' | 'due_at' | 'has_time' | 'duration_min'> & {
+export type NewTask = Pick<Task, 'title' | 'due_at' | 'has_time' | 'duration_min' | 'repeat_days'> & {
   reminder_offsets_min: number[]
 }
 

@@ -1,4 +1,4 @@
-"""Checks the database for due reminders every few seconds."""
+"""Checks the database for due reminders, and habits to bring back, every few seconds."""
 
 import logging
 from collections.abc import Callable
@@ -38,6 +38,8 @@ class ReminderChecker:
                 self._notify(reminder)
             except Exception:
                 log.exception("Could not show the reminder for %r", reminder.title)
+        # Afterwards, so a reminder missed yesterday is still shown first.
+        self._store.bring_back_habits(now)
 
     def _run(self) -> None:
         while not self._stop.is_set():

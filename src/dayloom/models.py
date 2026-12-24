@@ -25,6 +25,7 @@ class NewTask(BaseModel):
     has_time: bool = False
     reminder_offsets_min: list[Annotated[NonNegativeInt, Field(le=ONE_YEAR_MIN)]] = []
     duration_min: PositiveInt | None = None
+    repeat_days: list[Annotated[NonNegativeInt, Field(le=6)]] = []  # 0 is Monday
 
     @model_validator(mode="after")
     def reminders_need_a_time(self) -> Self:
@@ -32,6 +33,8 @@ class NewTask(BaseModel):
             raise ValueError("has_time needs a due_at")
         if self.reminder_offsets_min and not self.has_time:
             raise ValueError("a reminder needs a due date with a time")
+        if self.repeat_days and self.due_at is None:
+            raise ValueError("a repeating task needs a first date")
         return self
 
 
@@ -56,6 +59,7 @@ class Task(BaseModel):
     due_at: datetime | None
     has_time: bool
     duration_min: int | None
+    repeat_days: list[int]
     done_at: datetime | None
     updated_at: datetime
     reminders: list[Reminder]
