@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { NewTask, Task } from './api.ts'
 import { EditTask } from './EditTask.tsx'
+import { FindTime } from './FindTime.tsx'
 import { formatDue } from './formatDue.ts'
 
 type Props = {
@@ -8,16 +9,25 @@ type Props = {
   onDone: (done: boolean) => void
   onDelete: () => void
   onEdit: (edited: NewTask) => Promise<void>
+  onBooked: () => Promise<void>
 }
 
-export function TaskRow({ task, onDone, onDelete, onEdit }: Props) {
+export function TaskRow({ task, onDone, onDelete, onEdit, onBooked }: Props) {
   const [editing, setEditing] = useState(false)
+  const [finding, setFinding] = useState(false)
   const done = task.done_at !== null
 
   if (editing) {
     return (
       <li>
         <EditTask task={task} onSave={onEdit} onClose={() => setEditing(false)} />
+      </li>
+    )
+  }
+  if (finding) {
+    return (
+      <li>
+        <FindTime task={task} onBooked={onBooked} onClose={() => setFinding(false)} />
       </li>
     )
   }
@@ -34,6 +44,11 @@ export function TaskRow({ task, onDone, onDelete, onEdit }: Props) {
       ) : (
         <button className="title" title="Edit" onClick={() => setEditing(true)}>
           {task.title}
+        </button>
+      )}
+      {!done && !task.has_time && task.repeat_days.length === 0 && (
+        <button className="undo" onClick={() => setFinding(true)}>
+          Find a time
         </button>
       )}
       <span className="due">{formatDue(task)}</span>

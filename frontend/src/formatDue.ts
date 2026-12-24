@@ -11,6 +11,12 @@ const time = new Intl.DateTimeFormat('en-IN', { timeZone, hour: 'numeric', minut
 
 export const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
+/** For example "9 am". Hours go from 0 to 24. */
+export function formatHour(hour: number): string {
+  if (hour % 24 === 0) return 'midnight'
+  return `${hour % 12 || 12} ${hour < 12 ? 'am' : 'pm'}`
+}
+
 /** For example "every Mon, Wed". Days are numbered from 0, Monday. */
 export function formatRepeat(days: number[]): string {
   if (days.length === 7) return 'every day'

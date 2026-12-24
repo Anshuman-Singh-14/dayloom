@@ -1,4 +1,5 @@
 import { SettingsPanel } from './SettingsPanel.tsx'
+import type { SettingsState } from './useSettings.ts'
 
 // pywebview adds this. The methods are WindowButtons in frame.py.
 type WindowButtons = Record<'minimize' | 'toggle_maximize' | 'close', () => Promise<void>>
@@ -14,7 +15,7 @@ const buttons: { action: keyof WindowButtons; label: string; icon: string }[] = 
   { action: 'close', label: 'Close to tray', icon: 'M0 0l10 10M10 0L0 10' },
 ]
 
-export function TitleBar() {
+export function TitleBar(settings: SettingsState) {
   return (
     <header>
       <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
@@ -23,7 +24,7 @@ export function TitleBar() {
         <path d="M10 40h44v5H10z" fill="#b26bff" />
       </svg>
       <h1>Dayloom</h1>
-      <SettingsPanel />
+      <SettingsPanel {...settings} />
       {buttons.map(({ action, label, icon }) => (
         <button
           key={action}

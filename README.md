@@ -54,13 +54,16 @@ drawn from its due time, for as long as its duration, or 40 minutes if it's shor
 Closing the window hides it to the tray and reminders keep working. Click the tray icon to
 open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
 
-Settings has two switches:
+The first time it opens, Dayloom asks when it may suggest times and how long your tasks usually take.
+
+Settings has these choices:
 
 - **Start with Windows** opens Dayloom hidden in the tray when you sign in, so reminders work
   without opening it yourself. If you turn Dayloom off under Startup apps in Task Manager,
   that wins over this switch.
 - **Translucent window** has sliders for transparency and tint. It needs Windows 11 22H2 or newer.
   Windows fixes the blur strength, so there is no slider for it.
+- **Suggest from**, **Until** and **Usual task length** are used by [Find a time](#finding-a-free-time).
 
 The choices are saved in `settings.json` next to the database.
 
@@ -76,6 +79,17 @@ Type a repeat, such as "gym every monday 7 am", "vitamins daily at 9 pm" or "str
 - A reminder can't be earlier than the midnight when the habit comes back, so a daily habit can't
   remind you a day before.
 
+## Finding a free time
+
+Tasks without a time have a **Find a time** button in the list. Dayloom suggests a free time, and
+nothing is saved until you press **Use it**.
+
+- It looks over the next two weeks, between the hours you chose (9 am to 9 pm at first). A task with a date stays on that date.
+- It avoids every unfinished task that has a time, including the days a habit will come back on.
+- A task without a length counts as your usual length (1 hour at first). Type "for 2 hours" to set one.
+- The time is checked again when you approve it, so it can't be booked twice.
+- Habits don't get suggestions, because the time would have to be free on every day they repeat.
+
 ## API
 
 While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser.
@@ -87,6 +101,8 @@ While the app runs, http://127.0.0.1:8765/docs lets you try the API in a browser
 | `POST /api/tasks` | Adds a task. The fields match switchboard's `ActionResult` |
 | `PUT /api/tasks/{id}` | Replaces a task's details. Takes the same fields |
 | `PATCH /api/tasks/{id}` | Ticks off or deletes a task with `{"done": true}` or `{"deleted": true}`. `false` undoes it |
+| `GET /api/tasks/{id}/suggestion` | Suggests a free time. Add `?after=` with a time for a later one. Saves nothing |
+| `POST /api/tasks/{id}/schedule` | Books an approved time, `{"start": "..."}`, or refuses if it's no longer free |
 | `GET` or `PUT /api/settings` | Reads or changes the settings |
 
 The API listens on 127.0.0.1 only and refuses requests from other websites.

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatDue, formatRepeat } from './formatDue.ts'
+import { formatDue, formatHour, formatRepeat } from './formatDue.ts'
 
 test('shows the time in India', () => {
   const text = formatDue({ due_at: '2026-01-08T10:30:00Z', has_time: true, repeat_days: [] })
@@ -21,4 +21,8 @@ test('says when a task repeats', () => {
   expect([[0, 2], [0, 1, 2, 3, 4], [0, 1, 2, 3, 4, 5, 6]].map(formatRepeat)).toEqual([
     'every Mon, Wed', 'every weekday', 'every day',
   ])
+})
+
+test('names the hours', () => {
+  expect([0, 9, 12, 21, 24].map(formatHour)).toEqual(['midnight', '9 am', '12 pm', '9 pm', 'midnight'])
 })

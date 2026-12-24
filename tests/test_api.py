@@ -113,10 +113,13 @@ def test_command_box(client):
 
 def test_settings_can_be_read_and_changed(client):
     assert client.get("/api/settings").json()["translucent"] is False
-    new = {"start_with_windows": False, "translucent": True, "transparency": 100, "tint": 0}
+    looks = {"start_with_windows": False, "translucent": True, "transparency": 100, "tint": 0}
+    hours = {"suggest_from_hour": 7, "suggest_until_hour": 24, "usual_length_min": 30}
+    new = looks | hours | {"setup_done": True}
 
     assert client.put("/api/settings", json=new).status_code == 200
     assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422
+    assert client.put("/api/settings", json=new | {"suggest_until_hour": 7}).status_code == 422
 
     assert client.get("/api/settings").json() == new
 

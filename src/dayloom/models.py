@@ -65,6 +65,19 @@ class Task(BaseModel):
     reminders: list[Reminder]
 
 
+class Suggestion(BaseModel):
+    """A free time for a task. start is None when there isn't one."""
+
+    start: datetime | None
+    duration_min: int
+
+
+class ScheduledTime(BaseModel):
+    """A suggested time that the user approved."""
+
+    start: AwareDatetime
+
+
 class DueReminder(BaseModel):
     """A reminder that should be shown now."""
 

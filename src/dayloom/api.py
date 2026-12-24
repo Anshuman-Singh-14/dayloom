@@ -9,13 +9,13 @@ from earshot import Utterance
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import AwareDatetime, BaseModel
 
 from dayloom.commands import CommandProblem, CommandResult, run_command
-from dayloom.models import NewTask, Task, TaskChange
+from dayloom.models import NewTask, ScheduledTime, Suggestion, Task, TaskChange
 from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
-from dayloom.store import ReminderTooEarly, Store, TaskNotFound
+from dayloom.store import ReminderTooEarly, Store, TaskNotFound, TimeTaken
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -75,6 +75,19 @@ def create_app(
     @app.patch("/api/tasks/{task_id}", status_code=204)
     def change_task(task_id: UUID, change: TaskChange) -> None:
         store.change_task(task_id, change, datetime.now(UTC))
+
+    @app.get("/api/tasks/{task_id}/suggestion")
+    def suggest_time(task_id: UUID, after: AwareDatetime | None = None) -> Suggestion:
+        return store.suggest_time(task_id, settings.current, datetime.now(UTC), after)
+
+    @app.post("/api/tasks/{task_id}/schedule")
+    def schedule_task(task_id: UUID, chosen: ScheduledTime) -> Task:
+        return store.schedule_task(task_id, chosen.start, settings.current, datetime.now(UTC))
+
+    @app.exception_handler(TimeTaken)
+    def time_taken(request: Request, problem: TimeTaken) -> JSONResponse:
+        detail = "That time isn't free any more. Try another one."
+        return JSONResponse({"detail": detail}, status_code=409)
 
     @app.exception_handler(TaskNotFound)
     def task_not_found(request: Request, problem: TaskNotFound) -> JSONResponse:

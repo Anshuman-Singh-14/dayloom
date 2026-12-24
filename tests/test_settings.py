@@ -16,9 +16,19 @@ def test_choice_survives_a_restart_and_is_announced(tmp_path):
     assert SettingsFile(path).current == Settings(translucent=True)
 
 
-@pytest.mark.parametrize("damaged", [b"", b"not json", b'{"translucent": "maybe"}', b"\xff\xfe"])
+@pytest.mark.parametrize("damaged", [b"", b"not json", b'{"translucent": "maybe"}', b'{"suggest_from_hour": 22}', b"\xff\xfe"])
 def test_damaged_file_does_not_stop_the_app(tmp_path, damaged):
     path = tmp_path / "settings.json"
     path.write_bytes(damaged)
 
     assert SettingsFile(path).current == Settings()
+
+
+def test_older_files_keep_their_choices_and_still_get_the_first_questions(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"translucent": true, "tint": 35}')
+
+    current = SettingsFile(path).current
+
+    assert (current.translucent, current.tint, current.setup_done) == (True, 35, False)
+    assert (current.suggest_from_hour, current.suggest_until_hour) == (9, 21)

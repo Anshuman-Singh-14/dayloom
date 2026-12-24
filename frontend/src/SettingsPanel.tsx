@@ -1,13 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { getSettings, saveSettings, type Settings } from './api.ts'
-
-/** Hands the settings to index.css, which does the drawing. */
-function show({ translucent, transparency, tint }: Settings) {
-  const root = document.documentElement
-  root.classList.toggle('translucent', translucent)
-  root.style.setProperty('--transparency', `${transparency}%`)
-  root.style.setProperty('--tint', `${tint / 100}`)
-}
+import { useState } from 'react'
+import { SuggestionFields } from './SuggestionFields.tsx'
+import type { SettingsState } from './useSettings.ts'
 
 const switches = [
   { name: 'start_with_windows', label: 'Start with Windows' },
@@ -19,34 +12,8 @@ const sliders = [
   { name: 'tint', label: 'Tint' },
 ] as const
 
-export function SettingsPanel() {
+export function SettingsPanel({ settings, change, error }: SettingsState) {
   const [open, setOpen] = useState(false)
-  const [settings, setSettings] = useState<Settings | null>(null) // null until loaded
-  const [error, setError] = useState('')
-  const saving = useRef<number>(undefined)
-
-  useEffect(() => {
-    getSettings().then(
-      (loaded) => {
-        setSettings(loaded)
-        show(loaded)
-      },
-      () => setError("Couldn't load your settings."),
-    )
-  }, [])
-
-  function change(part: Partial<Settings>) {
-    if (!settings) return
-    const next = { ...settings, ...part }
-    setSettings(next)
-    show(next)
-    setError('')
-    // A slider changes many times while it is dragged. Save once it rests.
-    clearTimeout(saving.current)
-    saving.current = window.setTimeout(() => {
-      saveSettings(next).catch(() => setError("Couldn't save that setting."))
-    }, 200)
-  }
 
   return (
     <div className="settings-corner">
@@ -81,6 +48,7 @@ export function SettingsPanel() {
                 />
               </label>
             ))}
+          {settings && <SuggestionFields settings={settings} change={change} />}
           {error && <p role="alert">{error}</p>}
         </section>
       )}

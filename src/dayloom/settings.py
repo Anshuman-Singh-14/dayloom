@@ -2,8 +2,9 @@
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import Self
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 
 class Settings(BaseModel):
@@ -12,6 +13,17 @@ class Settings(BaseModel):
     # Percentages, used only while translucent.
     transparency: int = Field(default=75, ge=0, le=100)
     tint: int = Field(default=20, ge=0, le=100)
+    # Used when suggesting a free time. The hours are Indian time, and 24 is midnight.
+    suggest_from_hour: int = Field(default=9, ge=0, le=23)
+    suggest_until_hour: int = Field(default=21, ge=1, le=24)
+    usual_length_min: int = Field(default=60, ge=5, le=720)  # for tasks that don't say
+    setup_done: bool = False  # the first-run questions have been answered
+
+    @model_validator(mode="after")
+    def hours_in_order(self) -> Self:
+        if self.suggest_from_hour >= self.suggest_until_hour:
+            raise ValueError("the first hour must come before the last")
+        return self
 
 
 class SettingsFile:

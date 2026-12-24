@@ -2,8 +2,10 @@ import { useEffect, useState, type SubmitEvent } from 'react'
 import { changeTask, editTask, listTasks, sendCommand, type NewTask, type Task } from './api.ts'
 import { Calendar } from './Calendar.tsx'
 import { formatDue } from './formatDue.ts'
+import { Setup } from './Setup.tsx'
 import { TaskRow } from './TaskRow.tsx'
 import { TitleBar } from './TitleBar.tsx'
+import { useSettings } from './useSettings.ts'
 
 const views = [
   ['list', 'List'],
@@ -12,6 +14,7 @@ const views = [
 ] as const
 
 export default function App() {
+  const settings = useSettings()
   const [view, setView] = useState<'list' | 'day' | 'week'>('list')
   const [tasks, setTasks] = useState<Task[] | null>(null) // null until loaded
   const [text, setText] = useState('')
@@ -65,6 +68,7 @@ export default function App() {
       onDone={(done) => change(task, { done })}
       onDelete={() => change(task, { deleted: true })}
       onEdit={(edited) => edit(task, edited)}
+      onBooked={reload}
     />
   )
   const planned = tasks?.filter((task) => !task.done_at)
@@ -88,9 +92,19 @@ export default function App() {
     }
   }
 
+  if (settings.settings?.setup_done === false) {
+    return (
+      <>
+        <TitleBar {...settings} />
+        <main>
+          <Setup settings={settings.settings} change={settings.change} />
+        </main>
+      </>
+    )
+  }
   return (
     <>
-      <TitleBar />
+      <TitleBar {...settings} />
       <main className={view === 'list' ? undefined : 'wide'}>
         <form onSubmit={submit}>
           <input

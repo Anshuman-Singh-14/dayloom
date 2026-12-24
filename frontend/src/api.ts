@@ -35,12 +35,16 @@ function send<T>(method: string, path: string, body: unknown): Promise<T> {
   })
 }
 
-// transparency and tint go from 0 to 100.
+// transparency and tint go from 0 to 100, and hours from 0 to 24.
 export type Settings = {
   start_with_windows: boolean
   translucent: boolean
   transparency: number
   tint: number
+  suggest_from_hour: number
+  suggest_until_hour: number
+  usual_length_min: number
+  setup_done: boolean
 }
 
 export function getSettings(): Promise<Settings> {
@@ -61,6 +65,18 @@ export function sendCommand(text: string): Promise<CommandResult> {
 
 export function editTask(id: string, edited: NewTask): Promise<Task> {
   return send('PUT', `/api/tasks/${id}`, edited)
+}
+
+// start is null when there is no free time.
+export type Suggestion = { start: string | null; duration_min: number }
+
+export function suggestTime(id: string, after?: string): Promise<Suggestion> {
+  const query = after ? `?after=${encodeURIComponent(after)}` : ''
+  return request(`/api/tasks/${id}/suggestion${query}`)
+}
+
+export function scheduleTask(id: string, start: string): Promise<Task> {
+  return send('POST', `/api/tasks/${id}/schedule`, { start })
 }
 
 export function changeTask(id: string, change: { done?: boolean; deleted?: boolean }): Promise<void> {

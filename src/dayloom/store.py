@@ -6,10 +6,13 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from threading import Lock
 from uuid import UUID, uuid4
 
 from dayloom.habits import earliest_reminder, next_due, start_of_day
-from dayloom.models import DueReminder, NewTask, Reminder, Task, TaskChange
+from dayloom.models import DueReminder, NewTask, Reminder, Suggestion, Task, TaskChange
+from dayloom.scheduling import find_time, length_of
+from dayloom.settings import Settings
 from dayloom.timezone import LOCAL
 
 SCHEMA = """
@@ -43,6 +46,10 @@ class TaskNotFound(Exception):
 
 class ReminderTooEarly(Exception):
     """A habit's reminder would be due before the habit has come back."""
+
+
+class TimeTaken(Exception):
+    """A suggested time is no longer free."""
 
 
 def _utc(moment: datetime) -> str:
@@ -109,6 +116,7 @@ def _upgrade(db: sqlite3.Connection) -> None:
 class Store:
     def __init__(self, path: Path) -> None:
         self._path = path
+        self._scheduling = Lock()
         path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
             db.executescript(SCHEMA)
@@ -155,6 +163,27 @@ class Store:
             )
             _add_reminders(db, str(task_id), new, wanted - kept, now, earliest=now)
         return self._get(task_id)
+
+    def suggest_time(
+        self, task_id: UUID, settings: Settings, now: datetime, after: datetime | None
+    ) -> Suggestion:
+        task = self._get(task_id)
+        start = find_time(task, self.list_tasks(), settings, now, after)
+        length = length_of(task, settings)
+        return Suggestion(start=start, duration_min=length // timedelta(minutes=1))
+
+    def schedule_task(
+        self, task_id: UUID, start: datetime, settings: Settings, now: datetime
+    ) -> Task:
+        """Give a task a time the user approved, but only if it is still free."""
+        with self._scheduling:  # one at a time, so two tasks can't take the same slot
+            just_before = start - timedelta(microseconds=1)
+            suggestion = self.suggest_time(task_id, settings, now, after=just_before)
+            if suggestion.start != start:
+                raise TimeTaken
+            task = self._get(task_id)
+            timed = {"due_at": start, "has_time": True, "duration_min": suggestion.duration_min}
+            return self.edit_task(task_id, NewTask(title=task.title, **timed), now)
 
     def change_task(self, task_id: UUID, change: TaskChange, now: datetime) -> None:
         """Tick off or delete a task, or undo that. Its reminders stay silent meanwhile."""

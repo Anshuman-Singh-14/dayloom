@@ -3,7 +3,7 @@ import type { NewTask, Task } from './api.ts'
 import { addDays, isOn, layOut, today, weekOf } from './calendar.ts'
 import { EditTask } from './EditTask.tsx'
 import { toDraft } from './editing.ts'
-import { formatDue } from './formatDue.ts'
+import { formatDue, formatHour } from './formatDue.ts'
 
 // The days are plain dates, so UTC in means the same date out.
 const heading = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric' })
@@ -88,7 +88,7 @@ export function Calendar({ tasks, view, onEdit }: Props) {
           <div className="hours">
             {hours.map((hour) => (
               <span key={hour} style={{ top: `${(hour / 24) * 100}%` }}>
-                {hour % 12 || 12} {hour < 12 ? 'am' : 'pm'}
+                {formatHour(hour)}
               </span>
             ))}
           </div>

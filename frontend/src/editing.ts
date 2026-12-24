@@ -34,12 +34,16 @@ export function fromDraft(draft: Draft, task: Task): NewTask {
   }
 }
 
-/** For example "30 min before". */
-export function describeReminder(minutes: number): string {
-  if (minutes === 0) return 'When due'
+/** For example "30 min" or "2 hours". */
+export function formatLength(minutes: number): string {
   for (const [size, name] of [[1440, 'day'], [60, 'hour']] as const) {
     const count = minutes / size
-    if (Number.isInteger(count)) return `${count} ${name}${count > 1 ? 's' : ''} before`
+    if (Number.isInteger(count)) return `${count} ${name}${count > 1 ? 's' : ''}`
   }
-  return `${minutes} min before`
+  return `${minutes} min`
+}
+
+/** For example "30 min before". */
+export function describeReminder(minutes: number): string {
+  return minutes === 0 ? 'When due' : `${formatLength(minutes)} before`
 }
