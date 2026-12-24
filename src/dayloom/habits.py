@@ -2,6 +2,8 @@
 
 from datetime import UTC, date, datetime, time, timedelta
 
+from dayloom.models import NewTask
+from dayloom.settings import Settings
 from dayloom.timezone import LOCAL
 
 DAY_MIN = 24 * 60
@@ -30,3 +32,15 @@ def earliest_reminder(due_at: datetime, repeat_days: list[int]) -> int:
     days_between = min((b - a - 1) % 7 for a, b in zip(days, days[1:] + days[:1], strict=True))
     due = due_at.astimezone(LOCAL)
     return days_between * DAY_MIN + due.hour * 60 + due.minute
+
+
+def usual_reminder(task: NewTask, settings: Settings, now: datetime) -> list[int]:
+    """The reminder from Settings, for a task that doesn't mention one."""
+    minutes = settings.usual_reminder_min
+    if minutes is None or not task.has_time or task.due_at <= now:
+        return []
+    if task.due_at - timedelta(minutes=minutes) < now:
+        return [0]  # too late for that, so remind when it's due
+    if task.repeat_days:
+        minutes = min(minutes, earliest_reminder(task.due_at, task.repeat_days))
+    return [minutes]

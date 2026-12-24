@@ -7,6 +7,7 @@ from earshot import FakeListener, Utterance
 from dayloom import popups
 from dayloom.commands import CommandProblem, run_command
 from dayloom.reminders import ReminderChecker
+from dayloom.settings import Priority, Settings
 from dayloom.store import Store
 from dayloom.timezone import LOCAL
 
@@ -22,12 +23,12 @@ def store(tmp_path):
 def sent():
     """Collects messages instead of showing real popups."""
     messages = []
-    pingpost.register("windows", messages.append)
+    pingpost.register("popup", messages.append)
     return messages
 
 
-def type_in(text, store):
-    return run_command(Utterance(text=text, source="typed", timestamp=NOW), store)
+def type_in(text, store, settings=Settings(usual_reminder_min=None)):
+    return run_command(Utterance(text=text, source="typed", timestamp=NOW), store, settings)
 
 
 def open_app(store, at):
@@ -84,6 +85,56 @@ def test_problems_are_explained_and_nothing_is_saved(store, text, answer):
 
 def test_a_listener_can_drive_it_too(store):
     for utterance in FakeListener(["buy milk tomorrow"]).listen():
-        run_command(utterance, store)
+        run_command(utterance, store, Settings())
 
     assert [task.title for task in store.list_tasks()] == ["buy milk"]
+
+
+@pytest.mark.parametrize(
+    ("text", "usual", "reminders"),
+    [
+        ("lab tomorrow 4 pm", 10, [10]),
+        ("lab tomorrow 4 pm", None, []),
+        ("lab tomorrow 4 pm, remind me 30 min before", 10, [30]),
+        ("lab tomorrow 4 pm, don't remind me", 10, []),
+        ("lab tomorrow", 10, []),  # no time to count back from
+        ("standup today 9 am", 10, []),  # already over
+        ("lab at 10:05 am", 10, [0]),  # too late for 10 minutes before
+        ("water plants every day at 12:20 am", 60, [20]),  # a habit comes back at midnight
+    ],
+)
+def test_the_usual_reminder(store, text, usual, reminders):
+    task = type_in(text, store, Settings(usual_reminder_min=usual)).task
+
+    assert [r.offset_min for r in task.reminders] == reminders
+
+
+@pytest.mark.parametrize(
+    ("text", "title", "priority"),
+    [
+        ("submit report tomorrow 5 pm, high priority", "submit report", "high"),
+        ("priority: low water the plants tomorrow at 9 am", "water the plants", "low"),
+        ("lab tomorrow 4 pm with p1 priority, remind me 30 min before", "lab", "own"),
+        ("climb a high wall tomorrow at 9 am", "climb a high wall", None),
+    ],
+)
+def test_a_priority_can_be_typed(store, text, title, priority):
+    settings = Settings()
+    settings.priorities = [*settings.priorities, Priority(id="own", name="P1", color="#112233")]
+    result = type_in(text, store, settings)
+
+    assert (result.task.title, result.task.priority, result.sure) == (title, priority, True)
+
+
+def test_priorities_that_are_off_are_just_words(store):
+    task = type_in("fix high priority bug tomorrow 5 pm", store, Settings(priorities_on=False)).task
+
+    assert (task.title, task.priority) == ("fix high priority bug", None)
+
+
+def test_the_popup_knows_the_priority(store, sent):
+    type_in("lab tomorrow 4 pm, high priority", store, Settings())
+    due = datetime(2026, 1, 8, 16, tzinfo=LOCAL)
+    open_app(store, NOW).check(due)
+
+    assert [(m.title, m.priority) for m in sent] == [("lab", "high")]

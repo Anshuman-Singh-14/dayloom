@@ -140,6 +140,8 @@ def _read(reply: dict, text: str, now: datetime) -> ActionResult | None:
     if answer["date"]:
         at = time.fromisoformat(answer["time"]) if answer["time"] else time()
         due_at = datetime.combine(date.fromisoformat(answer["date"]), at, now.tzinfo)
+    if due_at and answer["time"] and due_at <= now and not answer["repeat_days"]:
+        raise ValueError("that time has already passed")  # so it could never remind
     return ActionResult(
         action="add_task",
         title=answer["title"].strip(),

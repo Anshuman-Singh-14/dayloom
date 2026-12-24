@@ -26,6 +26,7 @@ class NewTask(BaseModel):
     reminder_offsets_min: list[Annotated[NonNegativeInt, Field(le=ONE_YEAR_MIN)]] = []
     duration_min: PositiveInt | None = None
     repeat_days: list[Annotated[NonNegativeInt, Field(le=6)]] = []  # 0 is Monday
+    priority: str | None = None  # the id of a Priority in Settings
 
     @model_validator(mode="after")
     def reminders_need_a_time(self) -> Self:
@@ -60,6 +61,7 @@ class Task(BaseModel):
     has_time: bool
     duration_min: int | None
     repeat_days: list[int]
+    priority: str | None
     done_at: datetime | None
     updated_at: datetime
     reminders: list[Reminder]
@@ -85,4 +87,5 @@ class DueReminder(BaseModel):
     task_id: UUID
     title: str
     due_at: datetime
+    priority: str | None = None
     missed: bool

@@ -9,6 +9,7 @@ from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
+from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.voice import Voice
 
@@ -27,12 +28,13 @@ def shown():
 
 
 @pytest.fixture
-def client(tmp_path, shown):
+def client(tmp_path, shown, reminders):
     store = Store(tmp_path / "dayloom.db")
     checker = ReminderChecker(store, shown.append, every_seconds=0.02)
     settings = SettingsFile(tmp_path / "settings.json")
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
-    app = create_app(store, checker, settings, Voice(tmp_path), gemini)
+    sound = Sound(settings, tmp_path / "sounds")
+    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders)
     with TestClient(app, base_url=US) as client:
         yield client
 
@@ -94,14 +96,15 @@ def test_running_app_fires_a_due_reminder(client, shown):
     assert [(r.title, r.missed) for r in shown] == [("dbms lab", False)]
 
 
-def test_serves_the_page_without_hiding_the_api(tmp_path):
+def test_serves_the_page_without_hiding_the_api(tmp_path, reminders):
     (tmp_path / "index.html").write_text("the page")
     (tmp_path / "app.js").write_text("")
     store = Store(tmp_path / "dayloom.db")
     settings = SettingsFile(tmp_path / "settings.json")
     checker, voice = ReminderChecker(store, print), Voice(tmp_path)
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
-    app = create_app(store, checker, settings, voice, gemini, web_folder=tmp_path)
+    sound = Sound(settings, tmp_path / "sounds")
+    app = create_app(store, checker, settings, voice, gemini, sound, reminders, tmp_path)
 
     with TestClient(app, base_url=US) as client:
         assert client.get("/").text == "the page"
@@ -120,13 +123,19 @@ def test_command_box(client):
 
 def test_settings_can_be_read_and_changed(client):
     assert client.get("/api/settings").json()["translucent"] is False
-    looks = {"start_with_windows": False, "translucent": True, "transparency": 100, "tint": 0}
+    looks = {"translucent": True, "blur": 0, "transparency": 100, "tint": 0}
     hours = {"suggest_from_hour": 7, "suggest_until_hour": 24, "usual_length_min": 30}
-    new = looks | hours | {"setup_done": True}
+    sound = {"microphone": "Headset mic", "speaker": "Headset", "alarm": "", "usual_reminder_min": 5}
+    own = {"id": "1", "name": "Urgent", "color": "#ff0000", "alarm": None}
+    levels = {"keep_popups": True, "priorities_on": False, "priorities": [own]}
+    new = looks | levels | sound | hours | {"start_with_windows": False, "setup_done": True}
 
     assert client.put("/api/settings", json=new).status_code == 200
     assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422
     assert client.put("/api/settings", json=new | {"suggest_until_hour": 7}).status_code == 422
+
+    bad = {"priorities": [own | {"color": "red"}]}
+    assert client.put("/api/settings", json=new | bad).status_code == 422
 
     assert client.get("/api/settings").json() == new
 
@@ -143,3 +152,10 @@ def test_a_task_can_be_edited_ticked_off_and_deleted(client):
     assert client.patch(url, json={"deleted": True}).status_code == 204
     assert client.get("/api/tasks").json() == []
     assert client.put(url, json=LAB).status_code == 404
+
+
+
+def test_a_priority_can_be_changed_and_stays_with_the_task(client):
+    url = f"/api/tasks/{client.post('/api/tasks', json=LAB | {'priority': 'low'}).json()['id']}"
+    assert client.put(url, json=LAB | {"priority": "high"}).json()["priority"] == "high"
+    assert client.get("/api/tasks").json()[0]["priority"] == "high"

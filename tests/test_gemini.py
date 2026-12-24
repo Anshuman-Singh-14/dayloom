@@ -14,7 +14,8 @@ from dayloom.commands import CommandProblem, run_command
 from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
-from dayloom.settings import SettingsFile
+from dayloom.settings import Settings, SettingsFile
+from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.timezone import LOCAL
 from dayloom.voice import Voice
@@ -77,7 +78,7 @@ def gemini(google, key_file):
 
 
 def type_in(text, store, gemini):
-    return run_command(Utterance(text=text, source="typed", timestamp=NOW), store, gemini)
+    return run_command(Utterance(text=text, source="typed", timestamp=NOW), store, Settings(), gemini)
 
 
 def test_helps_with_a_sentence_the_rules_are_unsure_about(google, gemini, store):
@@ -129,6 +130,7 @@ def test_fills_in_every_detail(google, gemini, store):
         json.dumps(NOTHING | {"title": ""}),
         json.dumps(CALL_MOM | {"title": None}),
         json.dumps(CALL_MOM | {"date": "someday"}),
+        json.dumps(CALL_MOM | {"time": "10:00"}),  # this very minute, so already gone
         json.dumps(NOTHING | {"title": "gym", "repeat_days": [1]}),
         json.dumps(CALL_MOM | {"repeat_days": [9]}),
     ],
@@ -152,10 +154,12 @@ def test_works_as_before_when_offline(key_file, store):
     assert type_in("buy milk", store, offline).task.title == "buy milk"
 
 
-def test_key_is_checked_encrypted_and_never_shown(google, key_file, store, tmp_path):
+def test_key_is_checked_encrypted_and_never_shown(google, key_file, store, tmp_path, reminders):
     settings = SettingsFile(tmp_path / "settings.json")
     gemini = Gemini(key_file, google.url)
-    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path), gemini)
+    checker = ReminderChecker(store, print)
+    sound = Sound(settings, tmp_path / "sounds")
+    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders)
     page = TestClient(app, base_url="http://127.0.0.1:8765")
     saved = tmp_path / "gemini.key"
     assert page.get("/api/gemini").json() == {"connected": False}

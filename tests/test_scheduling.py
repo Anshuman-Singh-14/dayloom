@@ -12,6 +12,7 @@ from dayloom.models import NewTask, TaskChange
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
 from dayloom.settings import Settings, SettingsFile
+from dayloom.sound import Sound
 from dayloom.store import Store, TimeTaken
 from dayloom.timezone import LOCAL
 from dayloom.voice import Voice
@@ -154,10 +155,12 @@ def test_never_double_books(store, seed):
             assert end <= begins or ends <= start
 
 
-def test_the_api_suggests_and_books(store, tmp_path):
+def test_the_api_suggests_and_books(store, tmp_path, reminders):
     settings = SettingsFile(tmp_path / "s.json")
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
-    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path), gemini)
+    checker = ReminderChecker(store, print)
+    sound = Sound(settings, tmp_path / "sounds")
+    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
     urls = [f"/api/tasks/{add(store).id}" for _ in range(2)]
 
@@ -168,3 +171,15 @@ def test_the_api_suggests_and_books(store, tmp_path):
     assert client.post(f"{urls[0]}/schedule", json=slot).json()["has_time"] is True
     refused = client.post(f"{urls[1]}/schedule", json=slot)
     assert (refused.status_code, "isn't free" in refused.json()["detail"]) == (409, True)
+
+
+def test_booking_a_time_keeps_the_priority_and_adds_the_usual_reminder(tmp_path):
+    store, now = Store(tmp_path / "dayloom.db"), datetime(2026, 1, 7, 10, 7, tzinfo=LOCAL)
+    settings = Settings(usual_reminder_min=10)
+    task = store.add_task(NewTask(title="read", priority="high"), now)
+
+    start = store.suggest_time(task.id, settings, now, None).start
+    booked = store.schedule_task(task.id, start, settings, now)
+
+    assert booked.priority == "high"
+    assert len(booked.reminders) == 1

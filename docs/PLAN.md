@@ -85,6 +85,8 @@ Steps 1 to 6 are finished. These were added afterwards:
 12. Installer: a setup file with a Start menu entry. Done when it installs, updates and uninstalls without losing tasks.
 13. Voice: press a button and say a task, understood on this PC. Done when the words land in the command box to check before adding. No wake word yet.
 14. Gemini, optional: help with sentences the rules aren't sure about. Done when it can be connected in the first setup or later in Settings, and everything works without it.
+15. Alarms: reminders by default, in Dayloom's own popup, with a jingle or the user's own sound. Done when the popup stays until the sound ends or it is dismissed.
+16. Priorities: optional levels the user can add to, each with its own sound. Done when they can be turned off without losing anything.
 
 ## NOT NOW
 

@@ -9,6 +9,7 @@ const lab: Task = {
   has_time: true,
   duration_min: null,
   repeat_days: [],
+  priority: 'high',
   done_at: null,
   reminders: [{ offset_min: 30 }],
 }
@@ -20,6 +21,7 @@ test('fills the form with Indian time', () => {
     time: '16:00',
     reminders: [30],
     repeat: [],
+    priority: 'high',
   })
 })
 
@@ -46,6 +48,11 @@ test('repeating days are sent, but not without a date', () => {
 
   expect(fromDraft(gym, lab).repeat_days).toEqual([0, 3])
   expect(fromDraft({ ...gym, date: '' }, lab).repeat_days).toEqual([])
+})
+
+test('the priority is kept until it is changed', () => {
+  expect(fromDraft(toDraft(lab), lab).priority).toBe('high')
+  expect(fromDraft({ ...toDraft(lab), priority: null }, lab).priority).toBe(null)
 })
 
 test('describes reminders', () => {

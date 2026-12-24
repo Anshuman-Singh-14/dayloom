@@ -3,7 +3,7 @@
 A personal planner for Windows, with an assistant called Nozick.
 
 Type a sentence such as "dbms lab tomorrow 4 pm, remind me 30 min before". Dayloom saves it
-as a task and shows a Windows popup on time.
+as a task and shows a popup on time.
 
 **Status:** an early version. The full plan is in
 [docs/PLAN.md](docs/PLAN.md).
@@ -68,8 +68,20 @@ Settings has these choices:
 - **Start with Windows** opens Dayloom hidden in the tray when you sign in, so reminders work
   without opening it yourself. If you turn Dayloom off under Startup apps in Task Manager,
   that wins over this switch.
-- **Translucent window** has sliders for transparency and tint. It needs Windows 11 22H2 or newer.
-  Windows fixes the blur strength, so there is no slider for it.
+- **Translucent window** has sliders for blur, transparency and tint. It needs Windows 11.
+  With blur at 0 the glass is clear. Windows only blurs by a fixed amount, so values in between
+  mix the blurred picture with the sharp one.
+- **Remind me about tasks with a time** adds a reminder when you don't mention one. Write
+  "don't remind me" to leave it out for one task.
+- **Alarm sound** is a 4 second jingle until you add your own sound, which can be any length.
+  Dayloom keeps a copy in `%LOCALAPPDATA%\Dayloom\sounds`.
+- **Keep reminders until I dismiss them** leaves the popup open after the sound has ended.
+- **Use priorities** shows a priority on tasks, in the calendar and on popups. It starts with Low,
+  Medium and High. You can rename, recolour, remove and add them, and give each its own sound.
+  Choose one when you edit a task, or write "high priority" in the sentence. Turning priorities
+  off only hides them.
+- **Microphone** and **Speaker for reminders** follow Windows until you choose a device. If the
+  chosen one isn't connected, the one Windows uses takes over.
 - **Suggest from**, **Until** and **Usual task length** are used by [Find a time](#finding-a-free-time).
 
 The choices are saved in `settings.json` next to the database.
@@ -157,10 +169,12 @@ The API listens on 127.0.0.1 only and refuses requests from other websites.
 
 ## How reminders work
 
-- Reminders are Windows popups with two buttons. **Snooze** reminds you again in 10 minutes,
-  and **Done** ticks the task off. They also work from the notification centre (Win+N), but
-  only while Dayloom is running.
-- During Do Not Disturb, popups may go straight to the notification centre.
+- Reminders appear in Dayloom's own popup in the bottom right corner, with an alarm. It closes when
+  the sound ends, but stays for at least 3 seconds. Closing it stops the sound. **Snooze** reminds
+  you again in 10 minutes, and **Done** ticks the task off.
+- The popup follows the same translucent, blur, transparency and tint settings as the main window.
+- Popups don't use Windows notifications, so they also appear and ring during Do Not Disturb, and
+  aren't kept in the notification centre.
 - Tasks and reminders live in `%LOCALAPPDATA%\Dayloom\dayloom.db`. Set
   `DAYLOOM_DATA_DIR` to use another folder while developing.
 - Every 5 seconds the app asks the database which reminders are due. No timers are kept

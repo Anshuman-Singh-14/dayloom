@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw
 
 from dayloom.appearance import Appearance
 from dayloom.frame import WindowButtons
+from dayloom.popups import Popups
 from dayloom.settings import SettingsFile
 
 SM_SHUTTINGDOWN = 0x2000
@@ -61,7 +62,13 @@ def draw_icon() -> Image.Image:
     return image
 
 
-def run_window(url: str, icon_file: Path, settings: SettingsFile, hidden: bool = False) -> None:
+def run_window(
+    url: str,
+    icon_file: Path,
+    settings: SettingsFile,
+    reminders: Popups,
+    hidden: bool = False,
+) -> None:
     """Show the tray icon, and the window unless hidden. Returns when the user picks Quit."""
     buttons = WindowButtons()
     page = webview.create_window(
@@ -77,17 +84,23 @@ def run_window(url: str, icon_file: Path, settings: SettingsFile, hidden: bool =
     buttons._window = page
     settings.listeners.append(Appearance(page, settings.current).change)
     window = TrayWindow(page)
+
+    def quit() -> None:
+        reminders.close()  # Dayloom only ends when its last window does
+        window.quit()
+
     icon = pystray.Icon(
         "dayloom",
         draw_icon(),
         "Dayloom",
         menu=pystray.Menu(
             pystray.MenuItem("Open", lambda: window.show(), default=True),  # also a left click
-            pystray.MenuItem("Quit", lambda: window.quit()),
+            pystray.MenuItem("Quit", lambda: quit()),
         ),
     )
     icon.run_detached()
     try:
-        webview.start(icon=str(icon_file))  # blocks until the window is really closed
+        # Blocks until the window is really closed.
+        webview.start(reminders.window.start, (page, url), icon=str(icon_file))
     finally:
         icon.stop()

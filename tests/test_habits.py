@@ -12,6 +12,7 @@ from dayloom.models import NewTask, TaskChange
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
+from dayloom.sound import Sound
 from dayloom.store import ReminderTooEarly, Store
 from dayloom.timezone import LOCAL
 from dayloom.voice import Voice
@@ -125,10 +126,12 @@ def test_a_reminder_must_fit_between_two_days(store):
     store.add_task(habit(days=[2], reminders=[1440]), at(6, 12))
 
 
-def test_a_sentence_makes_a_habit_and_problems_are_explained(store, tmp_path):
+def test_a_sentence_makes_a_habit_and_problems_are_explained(store, tmp_path, reminders):
     settings = SettingsFile(tmp_path / "s.json")
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
-    app = create_app(store, ReminderChecker(store, print), settings, Voice(tmp_path), gemini)
+    checker = ReminderChecker(store, print)
+    sound = Sound(settings, tmp_path / "sounds")
+    app = create_app(store, checker, settings, Voice(tmp_path), gemini, sound, reminders)
     client = TestClient(app, base_url="http://127.0.0.1:8765")
 
     made = client.post("/api/commands", json={"text": "gym every monday 7 am"}).json()
@@ -145,6 +148,8 @@ def test_databases_from_0_4_0_still_open(tmp_path):
     Store(path).add_task(NewTask(title="old"), at(6, 12))
     with sqlite3.connect(path) as db:
         db.execute("ALTER TABLE tasks DROP COLUMN repeat_days")
+        db.execute("ALTER TABLE tasks DROP COLUMN priority")
     db.close()
 
-    assert Store(path).list_tasks()[0].repeat_days == []
+    [task] = Store(path).list_tasks()
+    assert (task.repeat_days, task.priority) == ([], None)

@@ -13,6 +13,7 @@ from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
+from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.voice import Voice
 
@@ -43,14 +44,16 @@ class Transcriber:
 
 
 @pytest.fixture
-def open_page(tmp_path):
+def open_page(tmp_path, reminders):
     def with_voice(**parts):
         parts = {"microphone": Microphone(), "load": Transcriber, "is_ready": lambda _: True} | parts
         store = Store(tmp_path / "dayloom.db")
         settings = SettingsFile(tmp_path / "settings.json")
         gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
         voice = Voice(tmp_path, **parts)
-        app = create_app(store, ReminderChecker(store, print), settings, voice, gemini)
+        checker = ReminderChecker(store, print)
+        sound = Sound(settings, tmp_path / "sounds")
+        app = create_app(store, checker, settings, voice, gemini, sound, reminders)
         return TestClient(app, base_url="http://127.0.0.1:8765")
 
     return with_voice

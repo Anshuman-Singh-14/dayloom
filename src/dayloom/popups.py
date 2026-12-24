@@ -1,27 +1,121 @@
-"""Shows reminders as Windows popups and carries out their buttons."""
+"""Dayloom's own reminder popups: what they say, how long they stay, and their buttons."""
 
+import logging
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
-from uuid import UUID
+from threading import Lock, Thread
+from typing import Protocol
+from uuid import UUID, uuid4
 
 import pingpost
-from pingpost.windows import WindowsPopup
+from pydantic import BaseModel
 
 from dayloom.models import DueReminder, TaskChange
-from dayloom.store import Store
+from dayloom.settings import SettingsFile
+from dayloom.store import Store, TaskNotFound
 from dayloom.timezone import LOCAL
 
 SNOOZE_MIN = 10
+SHORTEST_SECONDS = 3  # a popup stays this long even if its sound is shorter
+log = logging.getLogger(__name__)
 
 
-def set_up(icon_file: Path, store: Store) -> None:
-    popup = WindowsPopup(
-        "Dayloom",
-        app_id="Dayloom.App",
-        icon=icon_file,
-        on_click=lambda value: handle_click(value, store, datetime.now(UTC)),
-    )
-    pingpost.register("windows", popup)
+class ReminderMessage(pingpost.Message):
+    """A pingpost message that also says how important it is."""
+
+    priority: str | None = None
+
+
+class Popup(BaseModel):
+    id: UUID
+    title: str
+    body: str
+    buttons: list[pingpost.Button]
+    priority: str | None = None
+
+
+class Alarm(Protocol):
+    def ring(self, priority: str | None) -> None: ...
+    def is_ringing(self) -> bool: ...
+    def stop_ringing(self) -> None: ...
+
+
+class PopupWindow(Protocol):
+    def show(self, popups: int) -> None: ...
+    def close(self) -> None: ...
+
+
+class Popups:
+    """Reminders that come together share one window and one sound.
+
+    They stay until the sound ends, or until the user answers each of them. With "keep_popups"
+    on in the settings, only the user closes them.
+    """
+
+    def __init__(
+        self,
+        alarm: Alarm,
+        window: PopupWindow,
+        settings: SettingsFile,
+        on_click: Callable[[str], None],
+    ) -> None:
+        self._alarm, self.window, self._on_click = alarm, window, on_click
+        self._settings = settings
+        self._showing: list[Popup] = []
+        self._lock = Lock()
+        self._round = 0  # goes up with every new popup
+
+    def __call__(self, message: pingpost.Message) -> None:
+        """Show a message. This makes Popups a pingpost channel."""
+        with self._lock:
+            popup = Popup(id=uuid4(), **message.model_dump(exclude={"channel"}))
+            self._showing.append(popup)
+            self._round += 1
+            self.window.show(len(self._showing))
+            try:
+                self._alarm.ring(popup.priority)
+            except Exception:  # better a silent popup than none
+                log.exception("Could not play the alarm")
+        Thread(target=self._wait, args=(self._round,), name="popup", daemon=True).start()
+
+    def showing(self) -> list[Popup]:
+        return self._showing
+
+    def answer(self, popup_id: UUID, value: str | None) -> None:
+        """Close one popup. value is the button's, or None if it was only dismissed."""
+        with self._lock:
+            popup = next((p for p in self._showing if p.id == popup_id), None)
+            if popup is None:
+                return  # it closed by itself just before the click
+            self._showing = [p for p in self._showing if p is not popup]
+            if self._showing:
+                self.window.show(len(self._showing))
+            else:
+                self._close()
+        if value in [button.value for button in popup.buttons]:
+            self._on_click(value)
+
+    def close(self) -> None:
+        """Close every popup, because Dayloom is quitting."""
+        with self._lock:
+            self._close()
+
+    def _wait(self, this_round: int) -> None:
+        """Close the window once the sound has ended, unless a newer popup has taken over."""
+        time.sleep(SHORTEST_SECONDS)
+        while self._round == this_round and self._showing:
+            with self._lock:
+                if self._round == this_round and not self._alarm.is_ringing():
+                    if not self._settings.current.keep_popups:
+                        self._close()
+                    return
+            time.sleep(0.1)
+
+    def _close(self) -> None:
+        self._showing = []
+        self._alarm.stop_ringing()
+        self.window.close()
 
 
 def show_reminder(reminder: DueReminder) -> None:
@@ -32,7 +126,28 @@ def show_reminder(reminder: DueReminder) -> None:
         pingpost.Button(label="Done", value=f"done:{reminder.task_id}"),
     ]
     pingpost.send(
-        pingpost.Message(channel="windows", title=title, body=f"Due {due}", buttons=buttons)
+        ReminderMessage(
+            channel="popup",
+            title=title,
+            body=f"Due {due}",
+            buttons=buttons,
+            priority=reminder.priority,
+        )
+    )
+
+
+def show_test(priority: str | None = None) -> None:
+    pingpost.send(
+        ReminderMessage(
+            channel="popup",
+            title="This is a test reminder",
+            body="Its buttons only close it",
+            buttons=[
+                pingpost.Button(label=f"Snooze {SNOOZE_MIN} min", value="test:snooze"),
+                pingpost.Button(label="Done", value="test:done"),
+            ],
+            priority=priority,
+        )
     )
 
 
@@ -41,4 +156,16 @@ def handle_click(value: str, store: Store, now: datetime) -> None:
     if action == "snooze":
         store.snooze(UUID(id), now + timedelta(minutes=SNOOZE_MIN), now)
     elif action == "done":
-        store.change_task(UUID(id), TaskChange(done=True), now)
+        try:
+            store.change_task(UUID(id), TaskChange(done=True), now)
+        except TaskNotFound:
+            pass
+
+
+def set_up(store: Store, alarm: Alarm, window: PopupWindow, settings: SettingsFile) -> Popups:
+    def on_click(value: str) -> None:
+        handle_click(value, store, datetime.now(UTC))
+
+    popups = Popups(alarm, window, settings, on_click)
+    pingpost.register("popup", popups)
+    return popups

@@ -6,12 +6,13 @@ export type Task = {
   has_time: boolean
   duration_min: number | null
   repeat_days: number[] // 0 is Monday; empty if it doesn't repeat
+  priority: string | null // the id of a Priority in Settings
   done_at: string | null
   reminders: { offset_min: number }[]
 }
 
 // What the backend's NewTask model accepts.
-export type NewTask = Pick<Task, 'title' | 'due_at' | 'has_time' | 'duration_min' | 'repeat_days'> & {
+export type NewTask = Pick<Task, 'title' | 'due_at' | 'has_time' | 'duration_min' | 'repeat_days' | 'priority'> & {
   reminder_offsets_min: number[]
 }
 
@@ -35,12 +36,27 @@ function send<T>(method: string, path: string, body: unknown): Promise<T> {
   })
 }
 
-// transparency and tint go from 0 to 100, and hours from 0 to 24.
+export type Priority = {
+  id: string
+  name: string
+  color: string // like #ff0000
+  alarm: string | null // null means the usual alarm sound, and empty means Dayloom's jingle
+}
+
+// blur, transparency and tint go from 0 to 100, and hours from 0 to 24.
 export type Settings = {
   start_with_windows: boolean
   translucent: boolean
+  blur: number
   transparency: number
   tint: number
+  microphone: string // empty means the one Windows uses
+  speaker: string
+  alarm: string // empty means Dayloom's jingle
+  usual_reminder_min: number | null // null means no reminder
+  keep_popups: boolean
+  priorities_on: boolean
+  priorities: Priority[]
   suggest_from_hour: number
   suggest_until_hour: number
   usual_length_min: number
@@ -53,6 +69,36 @@ export function getSettings(): Promise<Settings> {
 
 export function saveSettings(settings: Settings): Promise<Settings> {
   return send('PUT', '/api/settings', settings)
+}
+
+export type SoundDevices = { microphones: string[]; speakers: string[] }
+
+export function getSoundDevices(): Promise<SoundDevices> {
+  return request('/api/sound-devices')
+}
+
+export function getAlarms(): Promise<string[]> {
+  return request('/api/alarms')
+}
+
+/** Returns the name it was saved under. */
+export function addAlarm(file: File): Promise<string> {
+  return request(`/api/alarms?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file })
+}
+
+export type Popup = { id: string; title: string; body: string; buttons: { label: string; value: string }[]; priority: string | null }
+
+export function getPopups(): Promise<Popup[]> {
+  return request('/api/popups')
+}
+
+/** value is the clicked button's, or null for just closing it. */
+export function answerPopup(id: string, value: string | null): Promise<void> {
+  return send('POST', `/api/popups/${id}`, { value })
+}
+
+export function testPopup(priority?: string): Promise<void> {
+  return request(`/api/popups/test${priority ? `?priority=${encodeURIComponent(priority)}` : ''}`, { method: 'POST' })
 }
 
 export type GeminiStatus = { connected: boolean }

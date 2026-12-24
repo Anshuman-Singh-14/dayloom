@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { getSettings, saveSettings, type Settings } from './api.ts'
 
 /** Hands the settings to index.css, which does the drawing. */
-function show({ translucent, transparency, tint }: Settings) {
+export function show({ translucent, transparency, tint }: Settings) {
   const root = document.documentElement
   root.classList.toggle('translucent', translucent)
   root.style.setProperty('--transparency', `${transparency}%`)

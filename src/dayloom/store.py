@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Lock
 from uuid import UUID, uuid4
 
-from dayloom.habits import earliest_reminder, next_due, start_of_day
+from dayloom.habits import earliest_reminder, next_due, start_of_day, usual_reminder
 from dayloom.models import DueReminder, NewTask, Reminder, Suggestion, Task, TaskChange
 from dayloom.scheduling import find_time, length_of
 from dayloom.settings import Settings
@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     updated_at   TEXT NOT NULL,
     deleted_at   TEXT,
     done_at      TEXT,
-    repeat_days  TEXT NOT NULL DEFAULT '[]'
+    repeat_days  TEXT NOT NULL DEFAULT '[]',
+    priority     TEXT
 );
 CREATE TABLE IF NOT EXISTS reminders (
     id         TEXT PRIMARY KEY,
@@ -59,7 +60,7 @@ def _utc(moment: datetime) -> str:
 def _columns(new: NewTask) -> tuple:
     due_at = _utc(new.due_at) if new.due_at else None
     repeat_days = json.dumps(sorted(set(new.repeat_days)))
-    return new.title, due_at, new.has_time, new.duration_min, repeat_days
+    return new.title, due_at, new.has_time, new.duration_min, repeat_days, new.priority
 
 
 def _check_reminders(new: NewTask) -> None:
@@ -71,8 +72,9 @@ def _check_reminders(new: NewTask) -> None:
 def _insert(db: sqlite3.Connection, new: NewTask, now: datetime) -> str:
     task_id = str(uuid4())
     db.execute(
-        "INSERT INTO tasks (id, title, due_at, has_time, duration_min, repeat_days, updated_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO tasks"
+        " (id, title, due_at, has_time, duration_min, repeat_days, priority, updated_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (task_id, *_columns(new), _utc(now)),
     )
     return task_id
@@ -101,6 +103,8 @@ def _upgrade(db: sqlite3.Connection) -> None:
     columns = {column["name"] for column in db.execute("PRAGMA table_info(tasks)")}
     if "repeat_days" not in columns:  # before 0.5.0
         db.execute("ALTER TABLE tasks ADD COLUMN repeat_days TEXT NOT NULL DEFAULT '[]'")
+    if "priority" not in columns:  # before 0.8.0
+        db.execute("ALTER TABLE tasks ADD COLUMN priority TEXT")
     if "done_at" in columns:
         return
     # Version 0.1.0
@@ -150,7 +154,7 @@ class Store:
         with self._connect() as db:
             db.execute(
                 "UPDATE tasks SET title = ?, due_at = ?, has_time = ?, duration_min = ?,"
-                " repeat_days = ?, updated_at = ? WHERE id = ?",
+                " repeat_days = ?, priority = ?, updated_at = ? WHERE id = ?",
                 (*_columns(new), _utc(now), str(task_id)),
             )
             db.executemany(
@@ -183,7 +187,9 @@ class Store:
                 raise TimeTaken
             task = self._get(task_id)
             timed = {"due_at": start, "has_time": True, "duration_min": suggestion.duration_min}
-            return self.edit_task(task_id, NewTask(title=task.title, **timed), now)
+            new = NewTask(title=task.title, priority=task.priority, **timed)
+            new.reminder_offsets_min = usual_reminder(new, settings, now)
+            return self.edit_task(task_id, new, now)
 
     def change_task(self, task_id: UUID, change: TaskChange, now: datetime) -> None:
         """Tick off or delete a task, or undo that. Its reminders stay silent meanwhile."""
@@ -269,7 +275,7 @@ class Store:
             due = []
             for reminder in sorted(claimed, key=lambda r: r["fire_at"]):
                 task = db.execute(
-                    "SELECT title, due_at FROM tasks WHERE id = ?", (reminder["task_id"],)
+                    "SELECT title, due_at, priority FROM tasks WHERE id = ?", (reminder["task_id"],)
                 ).fetchone()
                 due.append(DueReminder(**reminder, **task))
         return due

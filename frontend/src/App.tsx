@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { changeTask, editTask, listTasks, sendCommand, type NewTask, type Task } from './api.ts'
 import { Calendar } from './Calendar.tsx'
 import { formatDue } from './formatDue.ts'
+import { Priorities } from './Priority.tsx'
+import { SettingsPage } from './SettingsPage.tsx'
 import { Setup } from './Setup.tsx'
 import { TaskRow } from './TaskRow.tsx'
 import { TitleBar } from './TitleBar.tsx'
@@ -23,6 +25,7 @@ export default function App() {
     setText((typed) => `${typed} ${heard}`.trim())
     box.current?.focus()
   })
+  const [inSettings, setInSettings] = useState(false)
   const [view, setView] = useState<'list' | 'day' | 'week'>('list')
   const [tasks, setTasks] = useState<Task[] | null>(null) // null until loaded
   const [text, setText] = useState('')
@@ -103,16 +106,25 @@ export default function App() {
   if (settings.settings?.setup_done === false) {
     return (
       <>
-        <TitleBar {...settings} />
+        <TitleBar />
         <main>
           <Setup settings={settings.settings} change={settings.change} />
         </main>
       </>
     )
   }
+  if (inSettings) {
+    return (
+      <>
+        <TitleBar onSettings={() => setInSettings(false)} />
+        <SettingsPage {...settings} onBack={() => setInSettings(false)} />
+      </>
+    )
+  }
+  const { priorities_on, priorities } = settings.settings ?? {}
   return (
-    <>
-      <TitleBar {...settings} />
+    <Priorities value={(priorities_on && priorities) || []}>
+      <TitleBar onSettings={() => setInSettings(true)} />
       <main className={view === 'list' ? undefined : 'wide'}>
         <form onSubmit={submit}>
           <input
@@ -163,6 +175,6 @@ export default function App() {
           <Calendar tasks={tasks ?? []} view={view} onEdit={edit} />
         )}
       </main>
-    </>
+    </Priorities>
   )
 }

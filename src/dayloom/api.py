@@ -7,15 +7,19 @@ from uuid import UUID
 
 from earshot import Utterance
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, SecretStr
 
+from dayloom import popups
 from dayloom.commands import CommandProblem, CommandResult, run_command
 from dayloom.gemini import Gemini, GeminiProblem, GeminiStatus
 from dayloom.models import NewTask, ScheduledTime, Suggestion, Task, TaskChange
+from dayloom.popups import Popup, Popups
 from dayloom.reminders import ReminderChecker
 from dayloom.settings import Settings, SettingsFile
+from dayloom.sound import Devices, Sound, SoundProblem
 from dayloom.store import ReminderTooEarly, Store, TaskNotFound, TimeTaken
 from dayloom.voice import Heard, Voice, VoiceProblem, VoiceStatus
 
@@ -38,12 +42,18 @@ class GeminiKey(BaseModel):
     key: SecretStr  # shown as ***** if it is ever printed
 
 
+class Answer(BaseModel):
+    value: str | None = None  # the button that was clicked, or null for just closing it
+
+
 def create_app(
     store: Store,
     checker: ReminderChecker,
     settings: SettingsFile,
     voice: Voice,
     gemini: Gemini,
+    sound: Sound,
+    reminders: Popups,
     web_folder: Path = WEB_FOLDER,
 ) -> FastAPI:
     @asynccontextmanager
@@ -109,7 +119,7 @@ def create_app(
     def command(new: Command) -> CommandResult:
         utterance = Utterance(text=new.text, source="typed", timestamp=datetime.now(UTC))
         try:
-            return run_command(utterance, store, gemini)
+            return run_command(utterance, store, settings.current, gemini)
         except CommandProblem as problem:
             raise HTTPException(422, str(problem)) from None
 
@@ -120,6 +130,34 @@ def create_app(
     @app.put("/api/settings")
     def save_settings(new: Settings) -> Settings:
         return settings.save(new)
+
+    @app.get("/api/sound-devices")
+    def sound_devices() -> Devices:
+        return sound.devices()
+
+    @app.get("/api/alarms")
+    def list_alarms() -> list[str]:
+        return sound.alarms()
+
+    @app.post("/api/alarms", status_code=201)
+    async def add_alarm(name: str, request: Request) -> str:
+        return await run_in_threadpool(sound.add_alarm, name, await request.body())
+
+    @app.exception_handler(SoundProblem)
+    def sound_problem(request: Request, problem: SoundProblem) -> JSONResponse:
+        return JSONResponse({"detail": str(problem)}, status_code=422)
+
+    @app.get("/api/popups")
+    def list_popups() -> list[Popup]:
+        return reminders.showing()
+
+    @app.post("/api/popups/test", status_code=204)
+    def test_popup(priority: str | None = None) -> None:
+        popups.show_test(priority)
+
+    @app.post("/api/popups/{popup_id}", status_code=204)
+    def answer_popup(popup_id: UUID, answer: Answer) -> None:
+        reminders.answer(popup_id, answer.value)
 
     # The key can be set and removed, but never read back.
     @app.get("/api/gemini")

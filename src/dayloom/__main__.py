@@ -9,10 +9,12 @@ from dayloom import popups, single_copy, startup
 from dayloom.api import WEB_FOLDER, create_app
 from dayloom.desktop import draw_icon, run_window
 from dayloom.gemini import Gemini
+from dayloom.popup_window import PopupWindow
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
 from dayloom.server import running
 from dayloom.settings import SettingsFile
+from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.voice import Voice
 
@@ -50,20 +52,24 @@ def main() -> None:
     if IS_EXE:  # no console, so keep errors from this run in a file
         sys.stdout = sys.stderr = (folder / "dayloom.log").open("w", encoding="utf8", buffering=1)
 
-    icon_file = folder / "dayloom.ico"  # popups and the window only take the icon as a file
+    icon_file = folder / "dayloom.ico"  # the window only takes the icon as a file
     draw_icon().save(icon_file)
     with only_copy:
         store = Store(folder / "dayloom.db")
-        popups.set_up(icon_file, store)
         settings = SettingsFile(folder / "settings.json")
+        sound = Sound(settings, folder / "sounds")
+        popup_window = PopupWindow(settings)
+        settings.listeners.append(popup_window.change)
+        reminders = popups.set_up(store, sound, popup_window, settings)
         settings.listeners.append(startup.apply)
         if IS_EXE and settings.current.start_with_windows:
             startup.apply(settings.current)  # the exe may have been moved since
         checker = ReminderChecker(store, popups.show_reminder)
         gemini = Gemini(SecretFile(folder / "gemini.key"))
-        app = create_app(store, checker, settings, Voice(folder / "voice"), gemini)
+        voice = Voice(folder / "voice", microphone=sound)
+        app = create_app(store, checker, settings, voice, gemini, sound, reminders)
         with running(app) as url:
-            run_window(url, icon_file, settings, hidden)
+            run_window(url, icon_file, settings, reminders, hidden)
 
 
 if __name__ == "__main__":

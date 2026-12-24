@@ -1,6 +1,3 @@
-import { SettingsPanel } from './SettingsPanel.tsx'
-import type { SettingsState } from './useSettings.ts'
-
 // pywebview adds this. The methods are WindowButtons in frame.py.
 type WindowButtons = Record<'minimize' | 'toggle_maximize' | 'close', () => Promise<void>>
 declare global {
@@ -15,7 +12,8 @@ const buttons: { action: keyof WindowButtons; label: string; icon: string }[] = 
   { action: 'close', label: 'Close to tray', icon: 'M0 0l10 10M10 0L0 10' },
 ]
 
-export function TitleBar(settings: SettingsState) {
+/** onSettings is left out during the first-run questions. */
+export function TitleBar({ onSettings }: { onSettings?: () => void }) {
   return (
     <header>
       <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
@@ -24,7 +22,11 @@ export function TitleBar(settings: SettingsState) {
         <path d="M10 40h44v5H10z" fill="#b26bff" />
       </svg>
       <h1>Dayloom</h1>
-      <SettingsPanel {...settings} />
+      {onSettings && (
+        <button className="quiet-button" onClick={onSettings}>
+          Settings
+        </button>
+      )}
       {buttons.map(({ action, label, icon }) => (
         <button
           key={action}

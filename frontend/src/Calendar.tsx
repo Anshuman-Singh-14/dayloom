@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import type { NewTask, Task } from './api.ts'
 import { addDays, isOn, layOut, today, weekOf } from './calendar.ts'
 import { EditTask } from './EditTask.tsx'
 import { toDraft } from './editing.ts'
 import { formatDue, formatHour } from './formatDue.ts'
+import { Priorities } from './Priority.tsx'
 
 // The days are plain dates, so UTC in means the same date out.
 const heading = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric' })
@@ -19,6 +20,7 @@ type Props = {
 export function Calendar({ tasks, view, onEdit }: Props) {
   const [day, setDay] = useState(today)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const priorities = useContext(Priorities)
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -38,11 +40,14 @@ export function Calendar({ tasks, view, onEdit }: Props) {
     if (toDraft(task).date !== date) return 'event later' // a habit that will come back
     return task.done_at ? 'event done' : 'event'
   }
+  // index.css uses --event as the colour, and the usual purple without it.
+  const color = (task: Task) =>
+    ({ '--event': priorities.find(({ id }) => id === task.priority)?.color }) as React.CSSProperties
   const button = (task: Task, date: string, style?: React.CSSProperties) => (
     <button
       key={task.id}
       className={look(task, date)}
-      style={style}
+      style={{ ...style, ...color(task) }}
       title={`${task.title}, ${formatDue(task)}`}
       onClick={() => setEditingId(task.id)}
     >

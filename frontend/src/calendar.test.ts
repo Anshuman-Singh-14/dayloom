@@ -5,7 +5,7 @@ import { addDays, isOn, layOut, today, weekOf } from './calendar.ts'
 /** A task on 8 January at an Indian time. */
 function at(time: string, duration_min: number | null = null): Task {
   const due_at = new Date(`2026-01-08T${time}:00+05:30`).toISOString()
-  return { id: time, title: time, due_at, has_time: true, duration_min, repeat_days: [], done_at: null, reminders: [] }
+  return { id: time, title: time, due_at, has_time: true, duration_min, repeat_days: [], priority: null, done_at: null, reminders: [] }
 }
 
 const places = (tasks: Task[]) => layOut(tasks).map((b) => [b.task.title, b.lane, b.lanes])

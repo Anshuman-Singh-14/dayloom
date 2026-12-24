@@ -3,6 +3,7 @@ import type { NewTask, Task } from './api.ts'
 import { EditTask } from './EditTask.tsx'
 import { FindTime } from './FindTime.tsx'
 import { formatDue } from './formatDue.ts'
+import { PriorityMark } from './Priority.tsx'
 
 type Props = {
   task: Task
@@ -46,6 +47,7 @@ export function TaskRow({ task, onDone, onDelete, onEdit, onBooked }: Props) {
           {task.title}
         </button>
       )}
+      <PriorityMark id={task.priority} />
       {!done && !task.has_time && task.repeat_days.length === 0 && (
         <button className="undo" onClick={() => setFinding(true)}>
           Find a time

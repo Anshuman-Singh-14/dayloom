@@ -1,7 +1,8 @@
-import { useState, type SubmitEvent } from 'react'
+import { useContext, useState, type SubmitEvent } from 'react'
 import type { NewTask, Task } from './api.ts'
 import { describeReminder, fromDraft, toDraft } from './editing.ts'
 import { weekdays } from './formatDue.ts'
+import { Priorities } from './Priority.tsx'
 
 const usual = [[], [0], [5], [10], [15], [30], [60], [1440]]
 
@@ -10,6 +11,7 @@ type Props = { task: Task; onSave: (edited: NewTask) => Promise<void>; onClose: 
 export function EditTask({ task, onSave, onClose }: Props) {
   const [draft, setDraft] = useState(() => toDraft(task))
   const [error, setError] = useState('')
+  const priorities = useContext(Priorities)
   const change = (part: Partial<typeof draft>) => setDraft({ ...draft, ...part })
 
   // A sentence can set any reminders, even several, so offer the task's own ones too.
@@ -62,6 +64,20 @@ export function EditTask({ task, onSave, onClose }: Props) {
             </option>
           ))}
         </select>
+        {priorities.length > 0 && (
+          <select
+            aria-label="Priority"
+            value={priorities.some(({ id }) => id === draft.priority) ? draft.priority! : ''}
+            onChange={(event) => change({ priority: event.target.value || null })}
+          >
+            <option value="">No priority</option>
+            {priorities.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
       <div role="group" aria-label="Repeat every" className="repeat">
         <span>Repeat</span>
