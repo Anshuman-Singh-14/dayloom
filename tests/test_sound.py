@@ -4,6 +4,7 @@ import wave
 from types import SimpleNamespace
 
 import pytest
+import sounddevice
 
 from dayloom import sound
 from dayloom.jingle import write_jingle
@@ -166,6 +167,8 @@ def test_adds_a_sound_only_if_windows_can_play_it(monkeypatch, settings, tmp_pat
 
 def test_windows_can_tell_a_sound_from_other_files(tmp_path):
     """Uses the real media player, muted."""
+    if not any(device["max_output_channels"] for device in sounddevice.query_devices()):
+        pytest.skip("Windows' media player needs a speaker, and GitHub's computers have none")
     write_jingle(tmp_path / "jingle.wav")
     (tmp_path / "fake.mp3").write_text("not a sound")
 
