@@ -9,6 +9,11 @@ function show({ translucent, transparency, tint }: Settings) {
   root.style.setProperty('--tint', `${tint / 100}`)
 }
 
+const switches = [
+  { name: 'start_with_windows', label: 'Start with Windows' },
+  { name: 'translucent', label: 'Translucent window' },
+] as const
+
 const sliders = [
   { name: 'transparency', label: 'Transparency' },
   { name: 'tint', label: 'Tint' },
@@ -50,16 +55,18 @@ export function SettingsPanel() {
       </button>
       {open && (
         <section className="settings" aria-label="Settings">
-          <label>
-            Translucent window
-            <input
-              type="checkbox"
-              role="switch"
-              checked={settings?.translucent ?? false}
-              disabled={!settings}
-              onChange={(event) => change({ translucent: event.target.checked })}
-            />
-          </label>
+          {switches.map(({ name, label }) => (
+            <label key={name}>
+              {label}
+              <input
+                type="checkbox"
+                role="switch"
+                checked={settings?.[name] ?? false}
+                disabled={!settings}
+                onChange={(event) => change({ [name]: event.target.checked })}
+              />
+            </label>
+          ))}
           {settings?.translucent &&
             sliders.map(({ name, label }) => (
               <label key={name} className="slider">

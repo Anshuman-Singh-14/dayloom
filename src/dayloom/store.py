@@ -136,6 +136,15 @@ class Store:
                 if not changed.rowcount:
                     raise TaskNotFound
 
+    def snooze(self, reminder_id: UUID, until: datetime, now: datetime) -> None:
+        """Let a reminder fire once more. Does nothing if an edit has replaced it since."""
+        with self._connect() as db:
+            db.execute(
+                "UPDATE reminders SET fire_at = ?, fired_at = NULL, updated_at = ?"
+                " WHERE id = ? AND deleted_at IS NULL",
+                (_utc(until), _utc(now), str(reminder_id)),
+            )
+
     def _get(self, task_id: UUID | str) -> Task:
         for task in self.list_tasks():
             if str(task.id) == str(task_id):
@@ -166,7 +175,7 @@ class Store:
                 "UPDATE reminders SET fired_at = :now, updated_at = :now, missed = fire_at < :missed"
                 " WHERE fired_at IS NULL AND deleted_at IS NULL AND fire_at <= :now"
                 " AND task_id IN (SELECT id FROM tasks WHERE deleted_at IS NULL AND done_at IS NULL)"
-                " RETURNING task_id, fire_at, missed",
+                " RETURNING id, task_id, fire_at, missed",
                 {"now": _utc(now), "missed": _utc(missed_before)},
             ).fetchall()
             due = []
@@ -174,5 +183,5 @@ class Store:
                 task = db.execute(
                     "SELECT title, due_at FROM tasks WHERE id = ?", (reminder["task_id"],)
                 ).fetchone()
-                due.append(DueReminder(**task, missed=reminder["missed"]))
+                due.append(DueReminder(**reminder, **task))
         return due

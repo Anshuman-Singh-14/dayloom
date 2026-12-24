@@ -8,7 +8,7 @@ def test_choice_survives_a_restart_and_is_announced(tmp_path):
     file = SettingsFile(path)
     assert file.current == Settings(translucent=False)
     announced = []
-    file.on_change = announced.append
+    file.listeners.append(announced.append)
 
     file.save(Settings(translucent=True))
 

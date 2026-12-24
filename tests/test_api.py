@@ -113,7 +113,7 @@ def test_command_box(client):
 
 def test_settings_can_be_read_and_changed(client):
     assert client.get("/api/settings").json()["translucent"] is False
-    new = {"translucent": True, "transparency": 100, "tint": 0}
+    new = {"start_with_windows": False, "translucent": True, "transparency": 100, "tint": 0}
 
     assert client.put("/api/settings", json=new).status_code == 200
     assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422

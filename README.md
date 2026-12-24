@@ -50,8 +50,14 @@ can be brought back with Undo for a few seconds.
 Closing the window hides it to the tray and reminders keep working. Click the tray icon to
 open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
 
-Settings has a **Translucent window** switch, with sliders for transparency and tint. It
-needs Windows 11 22H2 or newer. Windows fixes the blur strength, so there is no slider for it.
+Settings has two switches:
+
+- **Start with Windows** opens Dayloom hidden in the tray when you sign in, so reminders work
+  without opening it yourself. If you turn Dayloom off under Startup apps in Task Manager,
+  that wins over this switch.
+- **Translucent window** has sliders for transparency and tint. It needs Windows 11 22H2 or newer.
+  Windows fixes the blur strength, so there is no slider for it.
+
 The choices are saved in `settings.json` next to the database.
 
 ## API
@@ -71,8 +77,10 @@ The API listens on 127.0.0.1 only and refuses requests from other websites.
 
 ## How reminders work
 
-- Reminders are Windows popups. During Do Not Disturb they may go straight to the
-  notification centre (Win+N).
+- Reminders are Windows popups with two buttons. **Snooze** reminds you again in 10 minutes,
+  and **Done** ticks the task off. They also work from the notification centre (Win+N), but
+  only while Dayloom is running.
+- During Do Not Disturb, popups may go straight to the notification centre.
 - Tasks and reminders live in `%LOCALAPPDATA%\Dayloom\dayloom.db`. Set
   `DAYLOOM_DATA_DIR` to use another folder while developing.
 - Every 5 seconds the app asks the database which reminders are due. No timers are kept

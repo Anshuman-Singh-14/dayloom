@@ -61,20 +61,25 @@ def draw_icon() -> Image.Image:
     return image
 
 
-def run_window(url: str, icon_file: Path, settings: SettingsFile) -> None:
-    """Show the window and tray icon. Returns when the user picks Quit."""
+def run_window(url: str, icon_file: Path, settings: SettingsFile, hidden: bool = False) -> None:
+    """Show the tray icon, and the window unless hidden. Returns when the user picks Quit."""
     buttons = WindowButtons()
     page = webview.create_window(
-        "Dayloom", url, js_api=buttons, width=720, height=560, min_size=(420, 320), text_select=True
+        "Dayloom",
+        url,
+        js_api=buttons,
+        width=720,
+        height=560,
+        min_size=(420, 320),
+        text_select=True,
+        hidden=hidden,
     )
     buttons._window = page
-    settings.on_change = Appearance(page, settings.current).change
+    settings.listeners.append(Appearance(page, settings.current).change)
     window = TrayWindow(page)
-    image = draw_icon()
-    image.save(icon_file)  # pywebview only takes the window icon as a file
     icon = pystray.Icon(
         "dayloom",
-        image,
+        draw_icon(),
         "Dayloom",
         menu=pystray.Menu(
             pystray.MenuItem("Open", lambda: window.show(), default=True),  # also a left click

@@ -64,6 +64,8 @@ class Task(BaseModel):
 class DueReminder(BaseModel):
     """A reminder that should be shown now."""
 
+    id: UUID
+    task_id: UUID
     title: str
     due_at: datetime
     missed: bool

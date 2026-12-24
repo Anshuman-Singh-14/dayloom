@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 
+from dayloom import popups
 from dayloom.models import NewTask, TaskChange
 from dayloom.store import Store, TaskNotFound
 
@@ -83,6 +84,38 @@ def test_removing_the_reminder(store):
 
     store.edit_task(task.id, LAB.model_copy(update={"reminder_offsets_min": []}), NOW)
 
+    assert fired(store, NOW + 60 * MINUTE) == []
+
+
+def test_snooze_button_reminds_again_later_but_only_once(store):
+    store.add_task(LAB, NOW)
+    [reminder] = store.claim_due_reminders(NOW + 30 * MINUTE, missed_before=NOW)
+
+    popups.handle_click(f"snooze:{reminder.id}", store, NOW + 31 * MINUTE)
+
+    assert fired(store, NOW + 40 * MINUTE) == []
+    assert fired(store, NOW + 41 * MINUTE) == ["dbms lab"]
+    assert fired(store, NOW + 60 * MINUTE) == []
+
+
+def test_snooze_does_nothing_once_the_time_was_changed(store):
+    task = store.add_task(LAB, NOW)
+    [reminder] = store.claim_due_reminders(NOW + 30 * MINUTE, missed_before=NOW)
+    store.edit_task(task.id, LAB.model_copy(update={"due_at": NOW + 600 * MINUTE}), NOW)
+
+    popups.handle_click(f"snooze:{reminder.id}", store, NOW + 31 * MINUTE)
+
+    assert fired(store, NOW + 60 * MINUTE) == []
+
+
+def test_done_button_finishes_the_task_and_silences_a_snooze(store):
+    store.add_task(LAB, NOW)
+    [reminder] = store.claim_due_reminders(NOW + 30 * MINUTE, missed_before=NOW)
+    popups.handle_click(f"snooze:{reminder.id}", store, NOW + 31 * MINUTE)
+
+    popups.handle_click(f"done:{reminder.task_id}", store, NOW + 32 * MINUTE)
+
+    assert store.list_tasks()[0].done_at == NOW + 32 * MINUTE
     assert fired(store, NOW + 60 * MINUTE) == []
 
 

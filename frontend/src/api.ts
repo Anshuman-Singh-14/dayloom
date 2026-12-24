@@ -35,7 +35,12 @@ function send<T>(method: string, path: string, body: unknown): Promise<T> {
 }
 
 // transparency and tint go from 0 to 100.
-export type Settings = { translucent: boolean; transparency: number; tint: number }
+export type Settings = {
+  start_with_windows: boolean
+  translucent: boolean
+  transparency: number
+  tint: number
+}
 
 export function getSettings(): Promise<Settings> {
   return request('/api/settings')

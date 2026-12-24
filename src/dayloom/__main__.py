@@ -5,9 +5,9 @@ import os
 import sys
 from pathlib import Path
 
-from dayloom import popups, single_copy
+from dayloom import popups, single_copy, startup
 from dayloom.api import WEB_FOLDER, create_app
-from dayloom.desktop import run_window
+from dayloom.desktop import draw_icon, run_window
 from dayloom.reminders import ReminderChecker
 from dayloom.server import running
 from dayloom.settings import SettingsFile
@@ -34,22 +34,30 @@ def stop(message: str) -> None:
 def main() -> None:
     if not (WEB_FOLDER / "index.html").exists():
         stop('The page is not built yet. Run "npm install" and "npm run build" in frontend.')
+    hidden = startup.HIDDEN in sys.argv  # Windows started us, not the user
     folder = data_folder()
     try:
         only_copy = single_copy.lock(folder / "dayloom.lock")
     except single_copy.AlreadyRunning:
+        if hidden:
+            sys.exit()
         stop("Dayloom is already running. Look for its icon in the tray.")
 
     if IS_EXE:  # no console, so keep errors from this run in a file
         sys.stdout = sys.stderr = (folder / "dayloom.log").open("w", encoding="utf8", buffering=1)
 
-    popups.set_up()
+    icon_file = folder / "dayloom.ico"  # popups and the window only take the icon as a file
+    draw_icon().save(icon_file)
     with only_copy:
         store = Store(folder / "dayloom.db")
+        popups.set_up(icon_file, store)
         settings = SettingsFile(folder / "settings.json")
+        settings.listeners.append(startup.apply)
+        if IS_EXE and settings.current.start_with_windows:
+            startup.apply(settings.current)  # the exe may have been moved since
         app = create_app(store, ReminderChecker(store, popups.show_reminder), settings)
         with running(app) as url:
-            run_window(url, folder / "dayloom.ico", settings)
+            run_window(url, icon_file, settings, hidden)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,12 @@ export default function App() {
     reload().catch((problem) => setError(`Couldn't load your tasks. ${problem.message}`))
   }, [])
 
+  // A popup's Done button changes tasks too, so look again every few seconds.
+  useEffect(() => {
+    const timer = setInterval(() => reload().catch(() => {}), 5000) // the next try may work
+    return () => clearInterval(timer)
+  }, [])
+
   useEffect(() => {
     if (!deleted) return
     const timer = setTimeout(() => setDeleted(null), 8000)
