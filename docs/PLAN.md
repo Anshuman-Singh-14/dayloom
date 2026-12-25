@@ -94,6 +94,7 @@ Steps 1 to 6 are finished. These were added afterwards:
 21. Wake word: say "Hey Nozick" and then the task, without touching anything. This completes step 13. Done when it is off by default, listens only on this PC, and every added task can be undone.
 22. The user's own wake word: change the name by typing or recording it, and learn how the user says it. Done when 5 recordings are enough, and none of them is saved.
 23. Sync between the PC and Telegram: a pinned list with the open tasks, and reminders that match on both sides. Chosen over Google Calendar, an online database and an Android app. Done when a change on either side shows on the other within seconds, also after Dayloom was closed.
+24. "Nozick, edit": correct a task by voice while the popup about it is showing. Done when only what is mentioned changes, and other talk is ignored.
 
 ## NOT NOW
 

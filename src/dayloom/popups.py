@@ -85,8 +85,8 @@ class Popups:
 
     def note(
         self, title: str, body: str, buttons: list[pingpost.Button], seconds: float
-    ) -> None:
-        """Show a silent message for a while, instead of any earlier one."""
+    ) -> UUID:
+        """Show a silent message for a while, instead of any earlier one. Returns its id."""
         note = Popup(id=uuid4(), title=title, body=body, buttons=buttons)
         with self._lock:
             self._note = note
@@ -101,6 +101,7 @@ class Popups:
         timer = Timer(seconds, end)
         timer.daemon = True
         timer.start()
+        return note.id
 
     def clear_note(self) -> None:
         with self._lock:

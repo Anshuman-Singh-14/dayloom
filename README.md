@@ -109,6 +109,9 @@ Turn on **Settings > Hands-free**, then say "Hey Nozick, remind me about dbms la
 one go, or pause after the name until **Listening…** appears. When you stop talking, the task is
 added. A popup shows it for 8 seconds, with **Undo**.
 
+- **To correct a task,** say "Nozick, edit" while its popup is showing, and then what should change:
+  "at 6 pm", "tomorrow", "call it os lab" or "remind me 1 hour before". The rest stays the same. The
+  popup stays for 15 seconds. A sentence you begin before it goes away still counts.
 - **If it misses you,** choose **Teach it my voice** and say the name 5 times. It writes down how the
   name sounds in your voice, and listens for that too. The recordings are then thrown away.
 - **To use another name,** choose **Change** and type it, or record it 5 times. Two words work best,

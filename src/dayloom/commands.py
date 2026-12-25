@@ -80,10 +80,10 @@ def run_command(
     )
 
 
-def describe(result: CommandResult) -> list[str]:
-    """What was added, so the user can check it. One line for each part."""
+def describe(result: CommandResult, what: str = "Added") -> list[str]:
+    """What was added or changed, so the user can check it. One line for each part."""
     task = result.task
-    lines = [f"Added: {task.title}"]
+    lines = [f"{what}: {task.title}"]
     if task.due_at:
         due = task.due_at.astimezone(LOCAL)
         lines.append(f"Due {due:%a %d %b, %I:%M %p}" if task.has_time else f"Due {due:%a %d %b}")

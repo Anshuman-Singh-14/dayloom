@@ -1,17 +1,23 @@
-"""Hands-free tasks: say "Hey Nozick" and then the task. Off until the user turns it on."""
+"""Hands-free tasks: say "Hey Nozick" and then the task. Off until the user turns it on.
+
+While the popup about the new task is showing, "Nozick, edit" and then a change corrects it.
+"""
 
 import logging
 import time
 from datetime import UTC, datetime
 from queue import Empty, SimpleQueue
 from threading import Event, Thread
+from typing import NamedTuple
+from uuid import UUID
 
 import earshot
 import numpy as np
 import pingpost
 from pydantic import BaseModel
 
-from dayloom.commands import CommandProblem, describe, run_command
+from dayloom.commands import CommandProblem, CommandResult, describe, run_command
+from dayloom.edits import after_edit, edit
 from dayloom.gemini import Gemini
 from dayloom.popups import Popups
 from dayloom.settings import Settings, SettingsFile
@@ -25,7 +31,8 @@ log = logging.getLogger(__name__)
 NO_SOUND_SECONDS = 5  # the microphone was unplugged, or the PC was asleep
 TRY_AGAIN_SECONDS = 10
 RECORDING_SECONDS = 2.5  # for one time saying the name
-NOTE_SECONDS = 8  # long enough to read it and press Undo
+NOTE_SECONDS = 8  # long enough to read it
+EDIT_SECONDS = 15  # to press Undo, or to say what should change
 NO_MICROPHONE = (
     "I can't use the microphone. Check that one is connected, and that Windows"
     " Settings > Privacy & security > Microphone allows desktop apps."
@@ -39,6 +46,14 @@ class EarsStatus(BaseModel):
     knows_voice: bool  # it has learned how this user says it
     recorded: int  # recordings made so far, of the ones it needs
     needed: int = RECORDINGS
+
+
+class Offer(NamedTuple):
+    """A task that can be changed by voice, for as long as the popup about it is showing."""
+
+    popup_id: UUID
+    task_id: UUID
+    asked: bool  # "What should change?", so the answer doesn't need "Nozick, edit" again
 
 
 class Ears:
@@ -55,6 +70,9 @@ class Ears:
         self._store, self._settings, self._voice = store, settings, voice
         self._gemini, self._sound, self._popups = gemini, sound, popups
         self._name = name
+        self._offer: Offer | None = None
+        self._sentence: earshot.Sentence | None = None  # said without the wake word
+        self._editing: Offer | None = None  # what the words being heard may change
         self._listening = False
         self._problem: str | None = None
         self._changed = Event()
@@ -131,11 +149,18 @@ class Ears:
             self._listening, self._problem = True, None
             try:
                 while self._wanted() and self._name.known is known:
-                    ears.hear(pieces.get(timeout=NO_SOUND_SECONDS))
+                    sound = pieces.get(timeout=NO_SOUND_SECONDS)
+                    ears.hear(sound)
+                    self._hear_edit(sound, ears.background)
             except Empty:
                 self._popups.clear_note()  # and turn the microphone on again
 
+    def _open_offer(self) -> Offer | None:
+        showing = [popup.id for popup in self._popups.showing()]
+        return self._offer if self._offer and self._offer.popup_id in showing else None
+
     def _on_wake(self) -> None:
+        self._sentence, self._editing = None, self._open_offer()
         self._voice.prepare()
         self._note("Listening…", "Say your task", seconds=60)  # it's replaced before that
 
@@ -145,25 +170,78 @@ class Ears:
             return
         self._note("Writing it down…", "", seconds=60)
         try:
-            self._add(sound)
+            text = self._voice.transcribe(sound)
+            change = after_edit(text, self._name.known.name) if self._editing else None
+            if not text:
+                self._note("I didn't catch that", "Try again a little closer to the microphone.")
+            elif change is None:
+                self._add(text)
+            else:
+                self._edit(self._editing.task_id, change)
         except Exception:
             log.exception("Could not add a spoken task")
             self._note("That didn't work", "Something went wrong. Try again?")
 
-    def _add(self, sound: np.ndarray) -> None:
-        text = self._voice.transcribe(sound)
-        if not text:
-            self._note("I didn't catch that", "Try again a little closer to the microphone.")
+    def _hear_edit(self, sound: np.ndarray, background: float) -> None:
+        """Listen for "Nozick, edit" while there is something to change. Ignore anything else."""
+        offer = self._open_offer()
+        if self._sentence is None:
+            if offer is None:
+                return
+            self._sentence, self._editing = earshot.Sentence(background), offer
+        if not self._sentence.hear(sound):
+            if not self._sentence.begun and offer is not self._editing:
+                self._sentence = None  # the popup has gone
             return
-        spoken = earshot.Utterance(text=text, source="voice", timestamp=datetime.now(UTC))
+        sentence, self._sentence = self._sentence.sound, None
         try:
-            result = run_command(spoken, self._store, self._settings.current, self._gemini)
+            text = self._voice.transcribe(sentence)
+            change = after_edit(text, self._name.known.name)
+            if change is None and self._editing.asked:
+                change = text
+            if text and change is not None:
+                self._edit(self._editing.task_id, change)
+        except Exception:
+            log.exception("Could not change a task")
+            self._note("That didn't work", "Something went wrong. Try again?")
+
+    def _spoken(self, text: str) -> earshot.Utterance:
+        return earshot.Utterance(text=text, source="voice", timestamp=datetime.now(UTC))
+
+    def _add(self, text: str) -> None:
+        try:
+            result = run_command(
+                self._spoken(text), self._store, self._settings.current, self._gemini
+            )
         except CommandProblem as problem:
             self._note(f"“{text}”", str(problem))
             return
-        title, *details = describe(result)
-        undo = pingpost.Button(label="Undo", value=f"undo:{result.task.id}")
-        self._note(title, " · ".join(details) or "No date", [undo])
+        self._show(result, "Added", "Undo")
+
+    def _edit(self, task_id: UUID, change: str) -> None:
+        if not change:
+            example = "Like “at 6 pm”, “tomorrow” or “call it os lab”"
+            self._ask("What should change?", example, task_id)
+            return
+        try:
+            result = edit(
+                task_id, self._spoken(change), self._store, self._settings.current, self._gemini
+            )
+        except CommandProblem as problem:
+            self._ask(f"“{change}”", str(problem), task_id)
+            return
+        self._show(result, "Changed", "Delete")
+
+    def _show(self, result: CommandResult, what: str, button: str) -> None:
+        title, *details = describe(result, what)
+        name = self._name.known.name.split()[-1]
+        body = " · ".join([*(details or ["No date"]), f"Say “{name}, edit” to change it"])
+        undo = pingpost.Button(label=button, value=f"undo:{result.task.id}")
+        popup_id = self._note(title, body, [undo], EDIT_SECONDS)
+        self._offer = Offer(popup_id, result.task.id, asked=False)
+
+    def _ask(self, title: str, body: str, task_id: UUID) -> None:
+        self._offer = Offer(self._note(title, body, seconds=EDIT_SECONDS), task_id, asked=True)
 
     def _note(
         self,
@@ -171,5 +249,5 @@ class Ears:
         body: str,
         buttons: list[pingpost.Button] | None = None,
         seconds: float = NOTE_SECONDS,
-    ) -> None:
-        self._popups.note(title, body, buttons or [], seconds)
+    ) -> UUID:
+        return self._popups.note(title, body, buttons or [], seconds)
