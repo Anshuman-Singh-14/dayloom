@@ -149,7 +149,10 @@ class Sound:
             copy.write_bytes(sound)
             if not Player().can_play(copy):
                 raise SoundProblem("Windows can't play that file. Try another one.")
-            copy.replace(self._folder / name)
+            try:
+                copy.replace(self._folder / name)
+            except PermissionError:  # an older one with this name is ringing right now
+                raise SoundProblem("That sound is in use. Try again in a moment.") from None
         return name
 
     def _jingle(self) -> Path:

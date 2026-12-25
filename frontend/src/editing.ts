@@ -23,6 +23,12 @@ export function toDraft(task: Task): Draft {
   }
 }
 
+/** Fill in a time. A task that gets its first one also gets the usual reminder from Settings. */
+export function withTime(draft: Draft, time: string, usual: number | null): Draft {
+  const first = time !== '' && draft.time === '' && draft.reminders.length === 0
+  return { ...draft, time, reminders: first && usual !== null ? [usual] : draft.reminders }
+}
+
 export function fromDraft(draft: Draft, task: Task): NewTask {
   const { title, date, time, reminders, repeat, priority } = draft
   const old = toDraft(task)

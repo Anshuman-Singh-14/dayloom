@@ -73,6 +73,8 @@ def test_tasks_are_listed_soonest_first(client):
     [
         {"title": "  "},
         {"due_at": "2099-01-08T16:00:00"},  # which timezone?
+        {"due_at": "9999-12-31T23:00:00+00:00"},  # it couldn't be shown in Indian time
+        {"due_at": "0001-01-01T00:00:00+05:30"},
         {"has_time": False},  # nothing to count the reminder back from
         {"due_at": None},
     ],

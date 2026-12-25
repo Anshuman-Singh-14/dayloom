@@ -100,6 +100,7 @@ def test_a_listener_can_drive_it_too(store):
         ("lab tomorrow", 10, []),  # no time to count back from
         ("standup today 9 am", 10, []),  # already over
         ("lab at 10:05 am", 10, [0]),  # too late for 10 minutes before
+        ("lab every day at 10:05 am", 10, [10]),  # but not for the days after this one
         ("water plants every day at 12:20 am", 60, [20]),  # a habit comes back at midnight
     ],
 )

@@ -39,8 +39,8 @@ def usual_reminder(task: NewTask, settings: Settings, now: datetime) -> list[int
     minutes = settings.usual_reminder_min
     if minutes is None or not task.has_time or task.due_at <= now:
         return []
+    if task.repeat_days:  # these are for every day it comes back, not only for the first
+        return [min(minutes, earliest_reminder(task.due_at, task.repeat_days))]
     if task.due_at - timedelta(minutes=minutes) < now:
         return [0]  # too late for that, so remind when it's due
-    if task.repeat_days:
-        minutes = min(minutes, earliest_reminder(task.due_at, task.repeat_days))
     return [minutes]

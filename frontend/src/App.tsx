@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { changeTask, editTask, listTasks, sendCommand, type NewTask, type Task } from './api.ts'
 import { Calendar } from './Calendar.tsx'
+import { UsualReminder } from './EditTask.tsx'
 import { formatDue } from './formatDue.ts'
 import { HistoryPage } from './HistoryPage.tsx'
 import { Priorities } from './Priority.tsx'
@@ -94,7 +95,7 @@ export default function App() {
     setGuess(null)
     try {
       const { task, sure } = await sendCommand(text)
-      setText('')
+      setText((now) => (now === text ? '' : now)) // the next task may already be half typed
       if (!sure) setGuess(task)
       await reload()
     } catch (problem) {
@@ -126,60 +127,62 @@ export default function App() {
       </>
     )
   }
-  const { priorities_on, priorities } = settings.settings ?? {}
+  const { priorities_on, priorities, usual_reminder_min } = settings.settings ?? {}
   return (
     <Priorities value={(priorities_on && priorities) || []}>
-      {titleBar}
-      <main className={view === 'list' ? undefined : 'wide'}>
-        <form onSubmit={submit}>
-          <input
-            ref={box}
-            autoFocus
-            aria-label="New task"
-            placeholder="dbms lab tomorrow 4 pm, remind me 30 min before"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-          <VoiceButton {...voice} />
-          <button disabled={saving || !text.trim()}>Add</button>
-        </form>
-        <VoiceNotice {...voice} />
-        <nav aria-label="View">
-          {views.map(([name, label]) => (
-            <button key={name} className="quiet-button" aria-pressed={view === name} onClick={() => setView(name)}>
-              {label}
-            </button>
-          ))}
-        </nav>
-        {error && <p role="alert">{error}</p>}
-        {guess && (
-          <p role="status">
-            I had to guess. Is this right? {guess.title}, {formatDue(guess)}
-          </p>
-        )}
-        {undo && (
-          <p role="status">
-            {undo.what === 'done' ? 'Finished' : 'Deleted'} “{undo.task.title}”.{' '}
-            <button className="undo" onClick={() => change(undo.task, { [undo.what]: false })}>
-              Undo
-            </button>
-          </p>
-        )}
-        {view === 'list' ? (
-          <>
-            {planned?.length === 0 && <p className="empty">Nothing planned yet.</p>}
-            <ul>{planned?.map(row)}</ul>
-            {finished.length > 0 && (
-              <details>
-                <summary>Finished ({finished.length})</summary>
-                <ul>{finished.map(row)}</ul>
-              </details>
-            )}
-          </>
-        ) : (
-          <Calendar tasks={tasks ?? []} view={view} onEdit={edit} />
-        )}
-      </main>
+      <UsualReminder value={usual_reminder_min ?? null}>
+        {titleBar}
+        <main className={view === 'list' ? undefined : 'wide'}>
+          <form onSubmit={submit}>
+            <input
+              ref={box}
+              autoFocus
+              aria-label="New task"
+              placeholder="dbms lab tomorrow 4 pm, remind me 30 min before"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+            />
+            <VoiceButton {...voice} />
+            <button disabled={saving || !text.trim()}>Add</button>
+          </form>
+          <VoiceNotice {...voice} />
+          <nav aria-label="View">
+            {views.map(([name, label]) => (
+              <button key={name} className="quiet-button" aria-pressed={view === name} onClick={() => setView(name)}>
+                {label}
+              </button>
+            ))}
+          </nav>
+          {error && <p role="alert">{error}</p>}
+          {guess && (
+            <p role="status">
+              I had to guess. Is this right? {guess.title}, {formatDue(guess)}
+            </p>
+          )}
+          {undo && (
+            <p role="status">
+              {undo.what === 'done' ? 'Finished' : 'Deleted'} “{undo.task.title}”.{' '}
+              <button className="undo" onClick={() => change(undo.task, { [undo.what]: false })}>
+                Undo
+              </button>
+            </p>
+          )}
+          {view === 'list' ? (
+            <>
+              {planned?.length === 0 && <p className="empty">Nothing planned yet.</p>}
+              <ul>{planned?.map(row)}</ul>
+              {finished.length > 0 && (
+                <details>
+                  <summary>Finished ({finished.length})</summary>
+                  <ul>{finished.map(row)}</ul>
+                </details>
+              )}
+            </>
+          ) : (
+            <Calendar tasks={tasks ?? []} view={view} onEdit={edit} />
+          )}
+        </main>
+      </UsualReminder>
     </Priorities>
   )
 }

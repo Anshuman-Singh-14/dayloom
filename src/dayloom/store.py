@@ -89,14 +89,20 @@ def _add_reminders(
     now: datetime,
     earliest: datetime,
 ) -> None:
-    # A reminder time before the earliest one allowed is moved up to it.
-    # Using the time as the key stops two of those from firing together.
-    times = {max(new.due_at - timedelta(minutes=offset), earliest): offset for offset in offsets}
-    db.executemany(
-        "INSERT INTO reminders (id, task_id, fire_at, offset_min, updated_at)"
-        " VALUES (?, ?, ?, ?, ?)",
-        [(str(uuid4()), task_id, _utc(time), offset, _utc(now)) for time, offset in times.items()],
-    )
+    # A reminder time before the earliest one allowed is moved up to it. Of those, only one rings.
+    # The others count as fired, so that a habit still has them on its next day.
+    times = set()
+    for offset in sorted(offsets):
+        time = max(new.due_at - timedelta(minutes=offset), earliest)
+        db.execute(
+            "INSERT INTO reminders (id, task_id, fire_at, fired_at, offset_min, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                str(uuid4()), task_id, _utc(time), _utc(now) if time in times else None,
+                offset, _utc(now),
+            ),
+        )  # fmt: skip
+        times.add(time)
 
 
 def _upgrade(db: sqlite3.Connection) -> None:

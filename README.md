@@ -58,7 +58,8 @@ no time are at the top of their day, and tasks without a date are only in the li
 drawn from its due time, for as long as its duration, or 40 minutes if it's shorter or has none.
 
 Closing the window hides it to the tray and reminders keep working. Click the tray icon to
-open it again, or right-click it and choose Quit to stop. Only one copy can run at a time.
+open it again, or right-click it and choose Quit to stop. Only one copy can run at a time, so
+starting Dayloom again shows the window of the copy that is running.
 
 The first time it opens, Dayloom shows five short screens: the look, reminders, priorities, finding a
 free time, and [Gemini](#gemini-optional). You can leave them at any point and change everything later.

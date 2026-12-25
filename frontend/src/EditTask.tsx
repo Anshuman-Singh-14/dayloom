@@ -1,8 +1,11 @@
-import { useContext, useState, type SubmitEvent } from 'react'
+import { createContext, useContext, useState, type SubmitEvent } from 'react'
 import type { NewTask, Task } from './api.ts'
-import { describeReminder, fromDraft, toDraft } from './editing.ts'
+import { describeReminder, fromDraft, toDraft, withTime } from './editing.ts'
 import { weekdays } from './formatDue.ts'
 import { Priorities } from './Priority.tsx'
+
+/** Minutes before a task is due, from Settings. null means no reminder. */
+export const UsualReminder = createContext<number | null>(null)
 
 const usual = [[], [0], [5], [10], [15], [30], [60], [1440]]
 
@@ -12,11 +15,13 @@ export function EditTask({ task, onSave, onClose }: Props) {
   const [draft, setDraft] = useState(() => toDraft(task))
   const [error, setError] = useState('')
   const priorities = useContext(Priorities)
+  const usualReminder = useContext(UsualReminder)
   const change = (part: Partial<typeof draft>) => setDraft({ ...draft, ...part })
 
   // A sentence can set any reminders, even several, so offer the task's own ones too.
   const own = toDraft(task).reminders
-  const choices = usual.some((choice) => `${choice}` === `${own}`) ? usual : [own, ...usual]
+  const known = [...usual, own, draft.reminders]
+  const choices = known.filter((choice, i) => known.findIndex((other) => `${other}` === `${choice}`) === i)
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
@@ -39,6 +44,8 @@ export function EditTask({ task, onSave, onClose }: Props) {
       <div>
         <input
           type="date"
+          min="2000-01-01"
+          max="2999-12-31"
           aria-label="Date"
           value={draft.date}
           onChange={(event) => change({ date: event.target.value })}
@@ -48,7 +55,7 @@ export function EditTask({ task, onSave, onClose }: Props) {
           aria-label="Time"
           value={draft.time}
           disabled={!draft.date}
-          onChange={(event) => change({ time: event.target.value })}
+          onChange={(event) => setDraft(withTime(draft, event.target.value, usualReminder))}
         />
         <select
           aria-label="Reminder"

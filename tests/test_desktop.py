@@ -1,10 +1,13 @@
+import socket
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 
 import pytest
+from fastapi import FastAPI
 
-from dayloom import desktop, single_copy
+from dayloom import desktop, server, single_copy
 
 
 class FakeEvent:
@@ -94,3 +97,27 @@ def test_only_one_copy_can_hold_the_lock(tmp_path):
     with single_copy.lock(path):
         assert "AlreadyRunning" in second_copy().stderr
     assert second_copy().returncode == 0
+
+
+def test_starting_it_again_opens_the_window(window, monkeypatch):
+    monkeypatch.setattr(single_copy, "OPEN", "Dayloom.Test.Open")  # not the user's own copy
+    assert not single_copy.ask_to_open(wait_seconds=0)  # nobody listens
+
+    window.hide()
+    single_copy.when_asked_to_open(window.show)
+    for _ in range(2):  # more than once
+        window.hide()
+        assert single_copy.ask_to_open(wait_seconds=0)
+        deadline = time.monotonic() + 3
+        while not window.visible and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert window.visible
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")  # uvicorn's own
+def test_says_when_another_program_has_the_port(monkeypatch):
+    with socket.create_server((server.HOST, 0)) as other:
+        monkeypatch.setattr(server, "PORT", other.getsockname()[1])
+        with pytest.raises(server.CannotStart, match="another program"):
+            with server.running(FastAPI()):
+                pass

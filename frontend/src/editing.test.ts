@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Task } from './api.ts'
-import { describeReminder, formatLength, fromDraft, toDraft } from './editing.ts'
+import { describeReminder, formatLength, fromDraft, toDraft, withTime } from './editing.ts'
 
 const lab: Task = {
   id: '1',
@@ -63,4 +63,16 @@ test('describes reminders', () => {
 
 test('describes lengths', () => {
   expect([25, 60, 90, 120].map(formatLength)).toEqual(['25 min', '1 hour', '90 min', '2 hours'])
+})
+
+test('a first time brings the usual reminder', () => {
+  const empty = { ...toDraft(lab), time: '', reminders: [] }
+
+  expect(withTime(empty, '16:00', 15).reminders).toEqual([15])
+  expect(withTime(empty, '16:00', null).reminders).toEqual([])
+})
+
+test('another time leaves the reminders alone', () => {
+  expect(withTime(toDraft(lab), '17:00', 15).reminders).toEqual([30])
+  expect(withTime({ ...toDraft(lab), reminders: [] }, '17:00', 15).reminders).toEqual([])
 })

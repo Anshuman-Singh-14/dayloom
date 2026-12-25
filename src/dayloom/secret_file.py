@@ -7,6 +7,8 @@ import ctypes
 from ctypes import wintypes
 from pathlib import Path
 
+from dayloom.safe_file import write_safely
+
 NO_WINDOWS_PROMPTS = 1
 
 
@@ -41,7 +43,7 @@ class SecretFile:
             return None
 
     def save(self, secret: str) -> None:
-        self._path.write_bytes(_convert("CryptProtectData", secret.encode()))
+        write_safely(self._path, _convert("CryptProtectData", secret.encode()))
 
     def delete(self) -> None:
         self._path.unlink(missing_ok=True)

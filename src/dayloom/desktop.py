@@ -7,6 +7,7 @@ import pystray
 import webview
 from PIL import Image, ImageDraw
 
+from dayloom import single_copy
 from dayloom.appearance import Appearance
 from dayloom.frame import WindowButtons
 from dayloom.popups import Popups
@@ -89,6 +90,10 @@ def run_window(
         reminders.close()  # Dayloom only ends when its last window does
         window.quit()
 
+    def started() -> None:
+        reminders.window.start(page, url)
+        single_copy.when_asked_to_open(window.show)
+
     icon = pystray.Icon(
         "dayloom",
         draw_icon(),
@@ -101,6 +106,6 @@ def run_window(
     icon.run_detached()
     try:
         # Blocks until the window is really closed.
-        webview.start(reminders.window.start, (page, url), icon=str(icon_file))
+        webview.start(started, icon=str(icon_file))
     finally:
         icon.stop()

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Task } from './api.ts'
-import { addDays, isOn, layOut, today, weekOf } from './calendar.ts'
+import { addDays, isOn, layOut, monthsOf, today, weekOf } from './calendar.ts'
 
 /** A task on 8 January at an Indian time. */
 function at(time: string, duration_min: number | null = null): Task {
@@ -60,4 +60,9 @@ test('a lane is used again once it is free', () => {
     ['09:30', 1, 2],
     ['11:00', 1, 2],
   ])
+})
+
+test('a week in two months names both', () => {
+  expect(monthsOf(weekOf('2027-01-01'))).toBe('December 2026 – January 2027')
+  expect(monthsOf(weekOf('2026-12-09'))).toBe('December 2026')
 })

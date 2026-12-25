@@ -12,6 +12,7 @@ import numpy as np
 from pydantic import BaseModel, ValidationError
 
 from dayloom import computer_voice
+from dayloom.safe_file import write_safely
 
 NAME = "Hey Nozick"
 # How it can sound to the wake word model, in the pieces it knows.
@@ -116,7 +117,7 @@ class WakeName:
         return spellings
 
     def _save(self, known: Known) -> None:
-        self._path.write_text(known.model_dump_json(), encoding="utf-8")
+        write_safely(self._path, known.model_dump_json().encode())
         self.known = known
 
 

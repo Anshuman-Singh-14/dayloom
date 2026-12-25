@@ -6,6 +6,8 @@ from typing import Self
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
+from dayloom.safe_file import write_safely
+
 
 class Priority(BaseModel):
     id: str = Field(min_length=1)  # what tasks remember, so the name can change
@@ -70,7 +72,7 @@ class SettingsFile:
             self.current = Settings()  # first run, or a damaged file
 
     def save(self, new: Settings) -> Settings:
-        self._path.write_text(new.model_dump_json(), encoding="utf-8")
+        write_safely(self._path, new.model_dump_json().encode())
         self.current = new
         for listener in self.listeners:
             listener(new)

@@ -165,3 +165,15 @@ def test_databases_from_0_4_0_still_open(tmp_path):
 
     [task] = Store(path).list_tasks()
     assert (task.repeat_days, task.priority) == ([], None)
+
+
+@pytest.mark.parametrize("reminders", [(60, 30), (30,)])
+def test_a_habit_added_late_keeps_its_reminders_for_later_days(store, reminders):
+    store.add_task(habit(reminders=reminders), at(7, 6, 45))  # both times have gone by
+
+    assert len(store.claim_due_reminders(at(7, 6, 46), at(7, 6))) == 1  # they don't ring together
+
+    store.bring_back_habits(at(8, 0, 1))
+    comes_back = next(task for task in store.list_tasks() if task.repeat_days)
+    assert {r.offset_min for r in comes_back.reminders} == set(reminders)
+    assert all(r.fired_at is None for r in comes_back.reminders)

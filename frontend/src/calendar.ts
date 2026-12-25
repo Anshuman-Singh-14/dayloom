@@ -19,6 +19,15 @@ export function weekOf(day: string): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(day, i - sinceMonday))
 }
 
+// The days are plain dates, so UTC in means the same date out.
+const month = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
+
+/** For example "December 2026", or "December 2026 – January 2027" for a week with both. */
+export function monthsOf(days: string[]): string {
+  const [first, last] = [days[0], days[days.length - 1]].map((day) => month.format(new Date(day)))
+  return first === last ? first : `${first} – ${last}`
+}
+
 /** Whether a task belongs on a day. A habit also shows on the days it will come back. */
 export function isOn(task: Task, day: string): boolean {
   const due = toDraft(task).date

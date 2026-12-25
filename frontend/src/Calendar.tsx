@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 import type { NewTask, Task } from './api.ts'
-import { addDays, isOn, layOut, today, weekOf } from './calendar.ts'
+import { addDays, isOn, layOut, monthsOf, today, weekOf } from './calendar.ts'
 import { EditTask } from './EditTask.tsx'
 import { toDraft } from './editing.ts'
 import { formatDue, formatHour } from './formatDue.ts'
@@ -8,7 +8,6 @@ import { Priorities } from './Priority.tsx'
 
 // The days are plain dates, so UTC in means the same date out.
 const heading = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric' })
-const month = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', month: 'long', year: 'numeric' })
 const hours = Array.from({ length: 23 }, (_, i) => i + 1) // the line at midnight needs no label
 
 type Props = {
@@ -58,7 +57,7 @@ export function Calendar({ tasks, view, onEdit }: Props) {
   return (
     <>
       <div className="calendar-bar">
-        <strong>{month.format(new Date(day))}</strong>
+        <strong>{monthsOf(days)}</strong>
         <button className="quiet-button" aria-label="Earlier" onClick={() => setDay(addDays(day, -step))}>
           ‹
         </button>

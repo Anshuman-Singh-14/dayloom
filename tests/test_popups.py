@@ -136,3 +136,12 @@ def test_a_button_pressed_on_the_phone_closes_its_popup(reminders):
 
     assert [popup.title for popup in reminders.showing()] == ["second"]
     assert reminders.clicked == []  # it has been done already
+
+
+def test_still_rings_when_the_window_does_not_open(reminders, monkeypatch):
+    def fail(popups):
+        raise RuntimeError
+
+    monkeypatch.setattr(reminders.window, "show", fail)
+    reminders(message())
+    assert reminders._alarm.ringing

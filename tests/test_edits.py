@@ -114,3 +114,8 @@ def test_a_deleted_task_cannot_be_changed(tmp_path):
 )
 def test_the_name_comes_before_edit(text, name, rest):
     assert after_edit(text, name) == rest
+
+
+def test_an_edit_with_only_small_words_is_refused(change):
+    with pytest.raises(CommandProblem):
+        change(LAB, "to the")

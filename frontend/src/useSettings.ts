@@ -14,10 +14,12 @@ export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null) // null until loaded
   const [error, setError] = useState('')
   const saving = useRef<number>(undefined)
+  const latest = useRef<Settings | null>(null) // a slow task, like adding a sound, may still hold older ones
 
   useEffect(() => {
     getSettings().then(
       (loaded) => {
+        latest.current = loaded
         setSettings(loaded)
         show(loaded)
       },
@@ -26,8 +28,9 @@ export function useSettings() {
   }, [])
 
   function change(part: Partial<Settings>) {
-    if (!settings) return
-    const next = { ...settings, ...part }
+    if (!latest.current) return
+    const next = { ...latest.current, ...part }
+    latest.current = next
     setSettings(next)
     show(next)
     setError('')

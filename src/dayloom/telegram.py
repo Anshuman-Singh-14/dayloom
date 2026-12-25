@@ -40,6 +40,7 @@ LISTEN_SECONDS = 25  # Telegram answers sooner if there is a message
 WAIT_SECONDS = 10
 SYNC_SECONDS = 2  # between looks at what has changed
 SYNC_RETRY_SECONDS = 30
+LONGEST_MESSAGE = 4096  # Telegram refuses longer ones
 MOST_ALERTS = 20  # older ones stay as they are
 RETRY_SECONDS = (5, 30, 120, 300)  # for a reminder, when the internet is down
 
@@ -220,7 +221,7 @@ class Telegram:
         message = {
             "chat_id": link.chat,
             "message_id": message_id,
-            "text": text,
+            "text": text[:LONGEST_MESSAGE],
             "link_preview_options": {"is_disabled": True},
             "reply_markup": keyboard(buttons),  # without buttons, the old ones go away
         }
@@ -332,7 +333,8 @@ class Telegram:
             self._edit(link, message["message_id"], f"{message.get('text', '')}\n\n{answer}")
 
     def _send(self, link: Link, text: str, buttons: list[Button] = []) -> dict:
-        message = {"chat_id": link.chat, "text": text, "reply_markup": keyboard(buttons)}
+        message = {"chat_id": link.chat, "text": text[:LONGEST_MESSAGE]}
+        message["reply_markup"] = keyboard(buttons)
         return self._call(link.token, "sendMessage", message)
 
     def _call(self, token: str, method: str, body: dict | None = None, listen: int = 0):

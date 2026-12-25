@@ -100,6 +100,8 @@ def _changed(
     said = details(text)
     if said.title != SAME:  # there is a new title too
         said = understand(Utterance(text=text, source="voice", timestamp=now), gemini)
+        if said is None:  # only words like "to the"
+            raise CommandProblem(NOTHING)
         new.title = said.title
     if said.due_at:
         new.due_at, new.has_time = said.due_at, said.has_time

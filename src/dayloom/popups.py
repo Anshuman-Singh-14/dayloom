@@ -73,7 +73,10 @@ class Popups:
             popup = Popup(id=uuid4(), **message.model_dump(exclude={"channel"}))
             self._showing.append(popup)
             self._round += 1
-            self._fit_window()
+            try:
+                self._fit_window()
+            except Exception:  # better only a sound than nothing
+                log.exception("Could not show the popup")
             try:
                 self._alarm.ring(popup.priority)
             except Exception:  # better a silent popup than none

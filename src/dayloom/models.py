@@ -36,6 +36,8 @@ class NewTask(BaseModel):
             raise ValueError("a reminder needs a due date with a time")
         if self.repeat_days and self.due_at is None:
             raise ValueError("a repeating task needs a first date")
+        if self.due_at and not 2000 <= self.due_at.year < 3000:
+            raise ValueError("not a year to plan for")  # some of them can't be shown either
         return self
 
 

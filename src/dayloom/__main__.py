@@ -15,7 +15,7 @@ from dayloom.models import DueReminder
 from dayloom.popup_window import PopupWindow
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
-from dayloom.server import running
+from dayloom.server import CannotStart, running
 from dayloom.settings import SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import Store
@@ -49,7 +49,7 @@ def main() -> None:
     try:
         only_copy = single_copy.lock(folder / "dayloom.lock")
     except single_copy.AlreadyRunning:
-        if hidden:
+        if hidden or single_copy.ask_to_open():
             sys.exit()
         stop("Dayloom is already running. Look for its icon in the tray.")
     single_copy.tell_installer()
@@ -87,8 +87,11 @@ def main() -> None:
         app = create_app(
             store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
         )
-        with running(app) as url:
-            run_window(url, icon_file, settings, reminders, hidden)
+        try:
+            with running(app) as url:
+                run_window(url, icon_file, settings, reminders, hidden)
+        except CannotStart as problem:
+            stop(str(problem))
 
 
 if __name__ == "__main__":

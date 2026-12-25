@@ -437,3 +437,8 @@ def test_voice_notes_become_16_khz(rate):
     assert sound.dtype == "float32" and len(sound) == 16_000
     assert np.argmax(np.abs(np.fft.rfft(sound))) == 440  # still the same tone
     assert 0.2 < np.abs(sound[4000:12000]).max() < 0.4  # and as loud
+
+
+def test_a_very_long_task_still_gets_an_answer(bot, server):
+    server.write(text="buy " + "x" * 4090)
+    assert len(server.reply()["text"]) == 4096

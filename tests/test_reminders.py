@@ -96,7 +96,8 @@ def test_two_copies_do_not_both_fire(db_path):
 def test_reminder_times_already_past_fire_once_straight_away(db_path):
     task = add_lab(db_path, offsets=(120, 90, 30))
 
-    assert [r.fire_at for r in task.reminders] == [NOW, NOW + 30 * MINUTE]
+    waiting = [r.fire_at for r in task.reminders if r.fired_at is None]
+    assert waiting == [NOW, NOW + 30 * MINUTE]
 
 
 def test_one_failed_popup_does_not_stop_the_next(db_path):

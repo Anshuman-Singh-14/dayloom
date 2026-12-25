@@ -1,5 +1,6 @@
 import pytest
 
+from dayloom import safe_file
 from dayloom.settings import Settings, SettingsFile
 
 
@@ -32,3 +33,18 @@ def test_older_files_keep_their_choices_and_still_get_the_first_questions(tmp_pa
 
     assert (current.translucent, current.tint, current.setup_done) == (True, 35, False)
     assert (current.suggest_from_hour, current.suggest_until_hour) == (9, 21)
+
+
+def test_a_crash_while_saving_keeps_the_old_choices(tmp_path, monkeypatch):
+    settings = SettingsFile(tmp_path / "settings.json")
+    settings.save(Settings(tint=33))
+
+    def crash(file):
+        raise OSError("the power went out")
+
+    monkeypatch.setattr(safe_file.os, "fsync", crash)
+    with pytest.raises(OSError):
+        settings.save(Settings(tint=44))
+
+    assert SettingsFile(tmp_path / "settings.json").current.tint == 33
+    assert [file.name for file in tmp_path.iterdir()] == ["settings.json"]
