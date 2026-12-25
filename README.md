@@ -50,7 +50,7 @@ Then start the app:
 python -m dayloom
 ```
 
-Click a task to edit it, tick it when it's finished, or press × to delete it. A deleted task
+Type "2 to 4 pm" for a task with a start and an end. Click a task to edit it, tick it when it's finished, or press × to delete it. A deleted task
 can be brought back with Undo for a few seconds.
 
 **Day** and **Week** show your tasks as a calendar. Click one to edit it. Tasks with a date but
@@ -213,7 +213,8 @@ nothing is saved until you press **Use it**.
 
 - It looks over the next two weeks, between the hours you chose (9 am to 9 pm at first). A task with a date stays on that date.
 - It avoids every unfinished task that has a time, including the days a habit will come back on.
-- A task without a length counts as your usual length (1 hour at first). Type "for 2 hours" to set one.
+- A task without a length counts as your usual length (1 hour at first). Type "for 2 hours" or
+  "2 to 4 pm" to set one.
 - The time is checked again when you approve it, so it can't be booked twice.
 - Habits don't get suggestions, because the time would have to be free on every day they repeat.
 

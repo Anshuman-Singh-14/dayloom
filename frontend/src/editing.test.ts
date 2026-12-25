@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Task } from './api.ts'
-import { describeReminder, formatLength, fromDraft, toDraft, withTime } from './editing.ts'
+import { describeReminder, formatLength, endOf, fromDraft, toDraft, withEnd, withTime } from './editing.ts'
 
 const lab: Task = {
   id: '1',
@@ -19,6 +19,7 @@ test('fills the form with Indian time', () => {
     title: 'dbms lab',
     date: '2026-01-08',
     time: '16:00',
+    length: null,
     reminders: [30],
     repeat: [],
     priority: 'high',
@@ -75,4 +76,20 @@ test('a first time brings the usual reminder', () => {
 test('another time leaves the reminders alone', () => {
   expect(withTime(toDraft(lab), '17:00', 15).reminders).toEqual([30])
   expect(withTime({ ...toDraft(lab), reminders: [] }, '17:00', 15).reminders).toEqual([])
+})
+
+test('the end time is the start and the length', () => {
+  const draft = toDraft({ ...lab, duration_min: 120 })
+
+  expect(endOf(draft)).toBe('18:00')
+  expect(endOf(withTime(draft, '17:15', null))).toBe('19:15') // moving it keeps its length
+  expect(endOf(toDraft(lab))).toBe('')
+})
+
+test('the end time can be changed or removed', () => {
+  const draft = toDraft(lab)
+
+  expect(fromDraft(withEnd(draft, '17:30'), lab).duration_min).toBe(90)
+  expect(withEnd(draft, '01:00').length).toBe(540) // after midnight
+  expect(withEnd(withEnd(draft, '17:30'), '').length).toBe(null)
 })

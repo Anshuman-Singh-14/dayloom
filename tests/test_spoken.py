@@ -13,6 +13,10 @@ from dayloom.spoken import with_digits
         ("three o'clock call", "3 o'clock call"),
         ("Study from nine to five", "Study from 9 to 5"),
         ("Call mom at seven", "Call mom at 7"),
+        ("Lab two to four p.m.", "Lab 2 to 4 p.m."),
+        ("Lab nine thirty to eleven am", "Lab 9:30 to 11 am"),
+        ("Meet between two and four pm", "Meet between 2 and 4 pm"),
+        ("Leave at half past seven", "Leave at half past 7"),
     ],
 )  # fmt: skip
 def test_times_become_digits(spoken, written):

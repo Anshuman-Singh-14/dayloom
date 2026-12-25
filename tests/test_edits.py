@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from earshot import Utterance
 
-from dayloom.commands import CommandProblem, run_command
+from dayloom.commands import CommandProblem, describe, run_command
 from dayloom.edits import after_edit, edit
 from dayloom.models import TaskChange
 from dayloom.settings import Settings
@@ -119,3 +119,13 @@ def test_the_name_comes_before_edit(text, name, rest):
 def test_an_edit_with_only_small_words_is_refused(change):
     with pytest.raises(CommandProblem):
         change(LAB, "to the")
+
+
+@pytest.mark.parametrize("text", ["3 to 5 pm", "make it 3 to 5 pm", "change it to 3-5 pm", "from 3 pm to 5 pm"])
+def test_a_new_start_and_end(tmp_path, text):
+    store = Store(tmp_path / "dayloom.db")
+    task = run_command(say(LAB), store, Settings()).task
+    result = edit(task.id, say(text), store, Settings(), None)
+
+    assert (result.task.title, result.task.duration_min) == ("dbms lab", 120)
+    assert describe(result)[1] == "Due Sat 26 Dec, 03:00 PM to 05:00 PM"

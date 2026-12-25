@@ -146,7 +146,9 @@ li > input:checked::before { content: ''; width: 5px; height: 9px; margin-top: -
 .undo { padding: 0 4px; color: inherit; background: none; text-decoration: underline; }
 .edit { flex: 1; flex-direction: column; min-width: 0; }
 .edit > div { display: flex; flex-wrap: wrap; gap: 8px; }
-.edit > div > :is(input, select) { flex: 1 1 150px; }
+.edit > div > :is(input, select, .until) { flex: 1 1 150px; }
+.until { display: flex; align-items: center; gap: 8px; color: var(--quiet); }
+.until input { flex: 1; min-width: 0; }
 .edit p { margin: 0; }
 .edit > .repeat { gap: 2px; align-items: center; }
 .repeat span { margin-right: 6px; color: var(--quiet); font-size: 14px; }

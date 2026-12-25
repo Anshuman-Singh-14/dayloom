@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type SubmitEvent } from 'react'
 import type { NewTask, Task } from './api.ts'
-import { describeReminder, fromDraft, toDraft, withTime } from './editing.ts'
+import { describeReminder, endOf, fromDraft, toDraft, withEnd, withTime } from './editing.ts'
 import { weekdays } from './formatDue.ts'
 import { Priorities } from './Priority.tsx'
 
@@ -57,6 +57,16 @@ export function EditTask({ task, onSave, onClose }: Props) {
           disabled={!draft.date}
           onChange={(event) => setDraft(withTime(draft, event.target.value, usualReminder))}
         />
+        <label className="until">
+          until
+          <input
+            type="time"
+            aria-label="Until"
+            value={endOf(draft)}
+            disabled={!draft.date || !draft.time}
+            onChange={(event) => setDraft(withEnd(draft, event.target.value))}
+          />
+        </label>
         <select
           aria-label="Reminder"
           value={`${draft.reminders}`}

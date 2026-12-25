@@ -36,12 +36,17 @@ export function formatRepeat(days: number[]): string {
   return `every ${days.map((day) => weekdays[day]).join(', ')}`
 }
 
-/** Turns the stored UTC time into Indian time, e.g. "Thu, 8 Jan, 4:00 pm, every Thu". */
-export function formatDue({ due_at, has_time, repeat_days }: Pick<Task, 'due_at' | 'has_time' | 'repeat_days'>): string {
+type Due = Pick<Task, 'due_at' | 'has_time' | 'repeat_days'> & Partial<Pick<Task, 'duration_min'>>
+
+/** Turns the stored UTC time into Indian time, e.g. "Thu, 8 Jan, 4:00 pm – 6:00 pm, every Thu". */
+export function formatDue({ due_at, has_time, repeat_days, duration_min }: Due): string {
   if (!due_at) return 'No date'
   const due = new Date(due_at)
   const parts = [day.format(due)]
-  if (has_time) parts.push(time.format(due))
+  if (has_time) {
+    const end = duration_min ? ` – ${time.format(due.getTime() + duration_min * 60_000)}` : ''
+    parts.push(time.format(due) + end)
+  }
   if (repeat_days.length) parts.push(formatRepeat(repeat_days))
   return parts.join(', ')
 }

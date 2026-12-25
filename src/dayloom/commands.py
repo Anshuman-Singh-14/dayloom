@@ -1,6 +1,7 @@
 """Turns what the user typed or said into a saved task."""
 
 import re
+from datetime import timedelta
 
 from earshot import Utterance
 from pydantic import BaseModel, ValidationError
@@ -87,6 +88,8 @@ def describe(result: CommandResult, what: str = "Added") -> list[str]:
     if task.due_at:
         due = task.due_at.astimezone(LOCAL)
         lines.append(f"Due {due:%a %d %b, %I:%M %p}" if task.has_time else f"Due {due:%a %d %b}")
+        if task.has_time and task.duration_min:
+            lines[-1] += f" to {due + timedelta(minutes=task.duration_min):%I:%M %p}"
     if task.repeat_days:
         days = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
         lines.append("Every " + ", ".join(days[day] for day in task.repeat_days))
