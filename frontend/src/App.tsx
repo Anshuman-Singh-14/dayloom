@@ -33,7 +33,7 @@ export default function App() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [guess, setGuess] = useState<Task | null>(null) // a task to double-check
-  const [deleted, setDeleted] = useState<Task | null>(null) // can still be undone
+  const [undo, setUndo] = useState<{ task: Task; what: 'done' | 'deleted' } | null>(null) // the last change
 
   async function reload() {
     setTasks(await listTasks())
@@ -50,17 +50,17 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!deleted) return
-    const timer = setTimeout(() => setDeleted(null), 8000)
+    if (!undo) return
+    const timer = setTimeout(() => setUndo(null), 8000)
     return () => clearTimeout(timer)
-  }, [deleted])
+  }, [undo])
 
   async function change(task: Task, what: { done?: boolean; deleted?: boolean }) {
     setError('')
     setGuess(null)
     try {
       await changeTask(task.id, what)
-      setDeleted(what.deleted ? task : null)
+      setUndo(what.deleted ? { task, what: 'deleted' } : what.done ? { task, what: 'done' } : null)
       await reload()
     } catch (problem) {
       setError((problem as Error).message)
@@ -157,10 +157,10 @@ export default function App() {
             I had to guess. Is this right? {guess.title}, {formatDue(guess)}
           </p>
         )}
-        {deleted && (
+        {undo && (
           <p role="status">
-            Deleted “{deleted.title}”.{' '}
-            <button className="undo" onClick={() => change(deleted, { deleted: false })}>
+            {undo.what === 'done' ? 'Finished' : 'Deleted'} “{undo.task.title}”.{' '}
+            <button className="undo" onClick={() => change(undo.task, { [undo.what]: false })}>
               Undo
             </button>
           </p>

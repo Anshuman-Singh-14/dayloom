@@ -15,7 +15,7 @@ from earshot import Utterance
 
 from dayloom import telegram
 from dayloom.gemini import Gemini
-from dayloom.models import DueReminder, NewTask
+from dayloom.models import DueReminder, NewTask, TaskChange
 from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
 from dayloom.store import Store
@@ -38,7 +38,8 @@ class PretendTelegram:
 
     def __init__(self):
         self.updates, self.sent, self.clicks = [], Queue(), Queue()
-        self.edits = Queue()
+        self.edits, self.lists, self.pins = Queue(), Queue(), Queue()
+        self.messages = 100  # the last one's number
         self.failures = {}  # method: the error it answers with
         self.file = beep()
 
@@ -76,24 +77,38 @@ class PretendTelegram:
             return []
         if method == "getFile":
             return {"file_path": "voice/1.oga"}
-        {
-            "sendMessage": self.sent,
-            "answerCallbackQuery": self.clicks,
-            "editMessageText": self.edits,
-        }[method].put(body)
+        if body.get("text", "").startswith("📋"):
+            self.lists.put((method, body))
+        else:
+            {
+                "sendMessage": self.sent,
+                "answerCallbackQuery": self.clicks,
+                "editMessageText": self.edits,
+                "pinChatMessage": self.pins,
+            }[method].put(body)
+        if method == "sendMessage":
+            self.messages += 1
+            return {"message_id": self.messages}
 
     def write(self, chat=ME, kind="private", at=None, **message):
         date = int((at or datetime.now(UTC)).timestamp())
         message |= {"message_id": 1, "date": date, "chat": {"id": chat, "type": kind}}
         self.updates.append({"update_id": len(self.updates) + 1, "message": message})
 
-    def click(self, button, chat=ME):
-        message = {"message_id": 5, "text": "Before"}
+    def click(self, button, chat=ME, on=5):
+        message = {"message_id": on, "text": "Before"}
         query = {"id": "q", "from": {"id": chat}, "data": button, "message": message}
         self.updates.append({"update_id": len(self.updates) + 1, "callback_query": query})
 
     def reply(self):
         return self.sent.get(timeout=5)
+
+    def wait_for_list(self, *parts):
+        """The first change to the pinned message that has all of these in it."""
+        while True:
+            method, body = self.lists.get(timeout=5)
+            if all(part in body["text"] for part in parts):
+                return method, body
 
     def is_quiet(self):
         with pytest.raises(Empty):
@@ -123,6 +138,8 @@ class Transcriber:
 @pytest.fixture
 def make(tmp_path, server, monkeypatch):
     monkeypatch.setattr(telegram, "RETRY_SECONDS", (0.05, 0.05))
+    monkeypatch.setattr(telegram, "SYNC_SECONDS", 0.02)
+    monkeypatch.setattr(telegram, "SYNC_RETRY_SECONDS", 0.05)
     store = Store(tmp_path / "dayloom.db")
     made = []
 
@@ -131,8 +148,9 @@ def make(tmp_path, server, monkeypatch):
         gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
         settings = SettingsFile(tmp_path / "settings.json")
         key_file = SecretFile(tmp_path / "telegram.key")
-        bot = Telegram(key_file, store, settings, voice, gemini, server.url)
-        bot.store, bot.settings = store, settings
+        answers = []
+        bot = Telegram(key_file, store, settings, voice, gemini, answers.append, server.url)
+        bot.store, bot.settings, bot.answers = store, settings, answers
         made.append(bot)
         return bot
 
@@ -255,18 +273,91 @@ def test_reminder_and_its_buttons(bot, server):
     message = server.reply()
     assert message["text"].startswith("⏰ lab\nDue ")
     [[snooze, done]] = message["reply_markup"]["inline_keyboard"]
+    until(lambda: bot._link.alerts)
+    number = bot._link.alerts[0].message_id
 
-    server.click(snooze["callback_data"])
-    assert "Snoozed" in server.edits.get(timeout=5)["text"]
+    server.click(snooze["callback_data"], on=number)
+    edit = server.edits.get(timeout=5)
+    assert edit["message_id"] == number and "Snoozed until" in edit["text"]
+    assert edit["reply_markup"] == {"inline_keyboard": []}
     [task] = bot.store.list_tasks()
     assert task.reminders[0].fired_at is None
-    server.click(done["callback_data"])
-    assert "Done" in server.edits.get(timeout=5)["text"]
+    server.click(done["callback_data"], on=number)
+    assert server.edits.get(timeout=5)["text"].endswith("✓ Done")
     assert bot.store.list_tasks()[0].done_at
+    until(lambda: len(bot.answers) == 2)  # so the popup on the PC closes too
+    assert bot.answers == [snooze["callback_data"], done["callback_data"]]
 
-    bot.store.edit_task(task.id, NewTask(title="lab"), datetime.now(UTC))
-    server.click(snooze["callback_data"])  # its reminder is gone
+
+def test_a_button_on_an_old_message(bot, server):
+    task = bot.store.add_task(NewTask(title="lab"), datetime.now(UTC))
+    server.click(f"snooze:{ID}")
     assert "has changed" in server.edits.get(timeout=5)["text"]
+    server.click(f"done:{task.id}")
+    assert "Done" in server.edits.get(timeout=5)["text"]
+
+
+def until(is_true):
+    deadline = time.time() + 5
+    while not is_true():
+        assert time.time() < deadline
+        time.sleep(0.01)
+
+
+def test_the_pinned_list_follows_the_pc(bot, server):
+    method, first = server.wait_for_list("Nothing planned")
+    assert method == "sendMessage" and first["disable_notification"]
+    number = server.pins.get(timeout=5)["message_id"]
+
+    now = datetime.now(UTC)
+    task = bot.store.add_task(NewTask(title="lab"), now)
+    method, body = server.wait_for_list("No date", "• lab")
+    assert (method, body["message_id"]) == ("editMessageText", number)
+    bot.store.edit_task(task.id, NewTask(title="exam"), now)
+    server.wait_for_list("• exam")
+    server.write(text="buy milk")  # and what comes from the phone is in it too
+    server.wait_for_list("• exam", "• buy milk")
+    for one in bot.store.list_tasks():
+        bot.store.change_task(one.id, TaskChange(done=True), now)
+    server.wait_for_list("Nothing planned")
+    time.sleep(0.1)
+    assert server.lists.empty()  # nothing is sent while nothing changes
+
+
+def test_a_deleted_list_is_made_again(bot, server):
+    server.wait_for_list("Nothing planned")
+    server.pins.get(timeout=5)
+    server.failures["editMessageText"] = 400
+    bot.store.add_task(NewTask(title="lab"), datetime.now(UTC))
+    method, _ = server.wait_for_list("• lab")
+    assert method == "sendMessage"
+    assert server.pins.get(timeout=5)["message_id"] == server.messages
+
+
+def test_the_list_catches_up_after_a_failure(bot, server):
+    server.wait_for_list("Nothing planned")
+    server.failures["editMessageText"] = 502
+    bot.store.add_task(NewTask(title="lab"), datetime.now(UTC))
+    time.sleep(0.1)
+    del server.failures["editMessageText"]
+    server.wait_for_list("• lab")
+
+
+def test_an_alert_follows_what_happens_on_the_pc(bot, make, server):
+    reminder = due_reminder(bot)
+    bot.remind(reminder)
+    server.reply()
+    until(lambda: bot._link.alerts)
+    now = datetime.now(UTC)
+    bot.store.change_task(reminder.task_id, TaskChange(done=True), now)
+    assert server.edits.get(timeout=5)["text"].endswith("✓ Done")
+
+    bot.stop()  # also after a restart
+    bot.store.change_task(reminder.task_id, TaskChange(done=False), now)
+    make().start()
+    edit = server.edits.get(timeout=5)
+    assert edit["text"].startswith("⏰ lab") and "Done" not in edit["text"]
+    assert len(edit["reply_markup"]["inline_keyboard"][0]) == 2  # the buttons are back
 
 
 def test_reminder_is_sent_again_after_a_failure(bot, server):

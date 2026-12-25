@@ -21,6 +21,7 @@ from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.telegram import Telegram
 from dayloom.voice import Voice
+from dayloom.wake_name import WakeName
 
 
 IS_EXE = getattr(sys, "frozen", False)  # PyInstaller sets this inside Dayloom.exe
@@ -71,14 +72,18 @@ def main() -> None:
         gemini = Gemini(SecretFile(folder / "gemini.key"))
         voice = Voice(folder / "voice", microphone=sound)
         backups = Backups(store, settings, folder)
-        telegram = Telegram(SecretFile(folder / "telegram.key"), store, settings, voice, gemini)
+        telegram_key = SecretFile(folder / "telegram.key")
+        telegram = Telegram(
+            telegram_key, store, settings, voice, gemini, reminders.answered_elsewhere
+        )
 
         def notify(reminder: DueReminder) -> None:
             telegram.remind(reminder)
             popups.show_reminder(reminder)
 
         checker = ReminderChecker(store, notify)
-        ears = Ears(store, settings, voice, gemini, sound, reminders)
+        name = WakeName(folder / "wake_word.json")
+        ears = Ears(store, settings, voice, gemini, sound, reminders, name)
         app = create_app(
             store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
         )

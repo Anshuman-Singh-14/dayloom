@@ -1,6 +1,7 @@
 """Hands-free tasks: say "Hey Nozick" and then the task. Off until the user turns it on."""
 
 import logging
+import time
 from datetime import UTC, datetime
 from queue import Empty, SimpleQueue
 from threading import Event, Thread
@@ -17,19 +18,13 @@ from dayloom.settings import Settings, SettingsFile
 from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.voice import Voice
+from dayloom.wake_name import RECORDINGS, NameProblem, WakeName
 
 log = logging.getLogger(__name__)
 
-# How "Hey Nozick" can sound to the wake word model, in the pieces it knows.
-SPELLINGS = [
-    "▁HE Y ▁NO Z I CK",
-    "▁HE Y ▁NO Z IC",
-    "▁HE Y ▁NO S I CK",
-    "▁HE Y ▁NO S IC",
-    "▁HE Y ▁KNOW Z I CK",
-]
 NO_SOUND_SECONDS = 5  # the microphone was unplugged, or the PC was asleep
 TRY_AGAIN_SECONDS = 10
+RECORDING_SECONDS = 2.5  # for one time saying the name
 NOTE_SECONDS = 8  # long enough to read it and press Undo
 NO_MICROPHONE = (
     "I can't use the microphone. Check that one is connected, and that Windows"
@@ -40,6 +35,10 @@ NO_MICROPHONE = (
 class EarsStatus(BaseModel):
     listening: bool  # the microphone is on
     problem: str | None = None
+    name: str  # what it listens for
+    knows_voice: bool  # it has learned how this user says it
+    recorded: int  # recordings made so far, of the ones it needs
+    needed: int = RECORDINGS
 
 
 class Ears:
@@ -51,10 +50,13 @@ class Ears:
         gemini: Gemini,
         sound: Sound,
         popups: Popups,
+        name: WakeName,
     ) -> None:
         self._store, self._settings, self._voice = store, settings, voice
         self._gemini, self._sound, self._popups = gemini, sound, popups
-        self._status = EarsStatus(listening=False)
+        self._name = name
+        self._listening = False
+        self._problem: str | None = None
         self._changed = Event()
         self._stopping = False
         settings.listeners.append(self._look_at)
@@ -68,7 +70,32 @@ class Ears:
         self._sound.listen(None)
 
     def status(self) -> EarsStatus:
-        return self._status
+        return EarsStatus(
+            listening=self._listening,
+            problem=self._problem,
+            name=self._name.known.name,
+            knows_voice=bool(self._name.known.personal),
+            recorded=self._name.recorded,
+        )
+
+    def change_name(self, name: str) -> None:
+        self._name.type(name)
+
+    def record_name(self) -> None:
+        """Record the user saying the name once. This is the only time it takes."""
+        try:
+            self._sound.start()
+        except Exception:
+            log.exception("Could not record the name")
+            raise NameProblem(NO_MICROPHONE) from None
+        time.sleep(RECORDING_SECONDS)
+        self._name.add_recording(self._sound.stop())
+
+    def forget_recordings(self) -> None:
+        self._name.forget_recordings()
+
+    def learn_voice(self, name: str) -> int:
+        return self._name.learn_voice(name, self._voice.transcribe)
 
     def _look_at(self, settings: Settings) -> None:
         self._changed.set()
@@ -85,24 +112,25 @@ class Ears:
                 continue
             try:
                 self._listen()
-                self._status = EarsStatus(listening=False)
             except Exception:
                 log.exception("Could not listen for the wake word")
-                self._status = EarsStatus(listening=False, problem=NO_MICROPHONE)
+                self._listening, self._problem = False, NO_MICROPHONE
                 self._changed.wait(TRY_AGAIN_SECONDS)
             finally:
+                self._listening = False
                 self._sound.listen(None)
 
     def _listen(self) -> None:
-        """Listen until it is turned off. Everything happens in this thread."""
-        wake_word = earshot.WakeWord(SPELLINGS)
-        while self._wanted():
+        """Listen until it is turned off, or the name changes. All of it is in this thread."""
+        known = self._name.known
+        wake_word = earshot.WakeWord(self._name.spellings())
+        while self._wanted() and self._name.known is known:
             ears = earshot.HandsFree(wake_word, self._on_wake, self._on_command)
             pieces: SimpleQueue[np.ndarray] = SimpleQueue()
             self._sound.listen(pieces.put)
-            self._status = EarsStatus(listening=True)
+            self._listening, self._problem = True, None
             try:
-                while self._wanted():
+                while self._wanted() and self._name.known is known:
                     ears.hear(pieces.get(timeout=NO_SOUND_SECONDS))
             except Empty:
                 self._popups.clear_note()  # and turn the microphone on again

@@ -126,3 +126,13 @@ def test_a_note_and_a_reminder_share_the_window(reminders):
     assert [popup.title for popup in reminders.showing()] == ["Added: gym"]
     reminders.clear_note()
     wait_until_closed(reminders)
+
+
+def test_a_button_pressed_on_the_phone_closes_its_popup(reminders):
+    reminders(message("first"))
+    other = Button(label="Done", value="done:2")
+    reminders(Message(channel="popup", title="second", buttons=[other]))
+    reminders.answered_elsewhere("done:1")
+
+    assert [popup.title for popup in reminders.showing()] == ["second"]
+    assert reminders.clicked == []  # it has been done already

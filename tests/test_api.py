@@ -15,6 +15,7 @@ from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.telegram import Telegram
 from dayloom.voice import Voice
+from dayloom.wake_name import WakeName
 
 US = "http://127.0.0.1:8765"
 LAB = {
@@ -39,8 +40,10 @@ def client(tmp_path, shown, reminders):
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
     voice = Voice(tmp_path)
-    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
-    ears = Ears(store, settings, voice, gemini, sound, reminders)
+    telegram_key = SecretFile(tmp_path / "telegram.key")
+    telegram = Telegram(telegram_key, store, settings, voice, gemini, print)
+    name = WakeName(tmp_path / "wake_word.json")
+    ears = Ears(store, settings, voice, gemini, sound, reminders, name)
     app = create_app(
         store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
     )
@@ -114,8 +117,10 @@ def test_serves_the_page_without_hiding_the_api(tmp_path, reminders):
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
-    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
-    ears = Ears(store, settings, voice, gemini, sound, reminders)
+    telegram_key = SecretFile(tmp_path / "telegram.key")
+    telegram = Telegram(telegram_key, store, settings, voice, gemini, print)
+    name = WakeName(tmp_path / "wake_word.json")
+    ears = Ears(store, settings, voice, gemini, sound, reminders, name)
     app = create_app(
         store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears, tmp_path
     )
@@ -202,3 +207,11 @@ def test_telegram_needs_a_real_key(client):
     assert answer.status_code == 422
     assert "secret" not in answer.text
     assert client.delete("/api/telegram").json() == nothing
+
+
+def test_the_wake_word_can_be_changed(client):
+    assert client.get("/api/ears").json()["name"] == "Hey Nozick"
+    answer = client.put("/api/ears/name", json={"name": "?"})
+    assert (answer.status_code, "English" in answer.json()["detail"]) == (422, True)
+    assert client.delete("/api/ears/recordings").json()["recorded"] == 0
+    assert client.put("/api/ears/name", json={"name": "hey nozick"}).status_code == 200

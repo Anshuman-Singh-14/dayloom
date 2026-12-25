@@ -19,6 +19,7 @@ from dayloom.store import Store, TimeTaken
 from dayloom.timezone import LOCAL
 from dayloom.telegram import Telegram
 from dayloom.voice import Voice
+from dayloom.wake_name import WakeName
 
 
 def at(day, hour, minute=0):
@@ -165,8 +166,10 @@ def test_the_api_suggests_and_books(store, tmp_path, reminders):
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
     voice = Voice(tmp_path)
-    telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
-    ears = Ears(store, settings, voice, gemini, sound, reminders)
+    telegram_key = SecretFile(tmp_path / "telegram.key")
+    telegram = Telegram(telegram_key, store, settings, voice, gemini, print)
+    name = WakeName(tmp_path / "wake_word.json")
+    ears = Ears(store, settings, voice, gemini, sound, reminders, name)
     app = create_app(
         store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
     )

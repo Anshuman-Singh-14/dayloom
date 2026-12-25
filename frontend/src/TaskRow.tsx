@@ -36,6 +36,7 @@ export function TaskRow({ task, onDone, onDelete, onEdit, onBooked }: Props) {
     <li className={done ? 'done' : undefined}>
       <input
         type="checkbox"
+        title="Mark as done"
         aria-label={`Finished: ${task.title}`}
         checked={done}
         onChange={(event) => onDone(event.target.checked)}

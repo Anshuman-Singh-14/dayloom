@@ -109,6 +109,10 @@ Turn on **Settings > Hands-free**, then say "Hey Nozick, remind me about dbms la
 one go, or pause after the name until **Listening…** appears. When you stop talking, the task is
 added. A popup shows it for 8 seconds, with **Undo**.
 
+- **If it misses you,** choose **Teach it my voice** and say the name 5 times. It writes down how the
+  name sounds in your voice, and listens for that too. The recordings are then thrown away.
+- **To use another name,** choose **Change** and type it, or record it 5 times. Two words work best,
+  like "Hey Max". For a typed name, Windows' own voices say it silently to learn how it sounds.
 - It's off until you turn it on, and the microphone is then on for as long as Dayloom is running.
   Windows shows its microphone symbol in the taskbar.
 - Everything happens on this PC. Sound from before "Hey Nozick" is forgotten after 5 seconds, and
@@ -168,8 +172,16 @@ your own bot, which is free:
 Then send something like "set a reminder for dbms lab in 30 minutes". The bot replies with the task
 it added and an **Undo** button. Reminders have **Snooze** and **Done**, like the popup.
 
+The PC and the chat stay the same:
+
+- **Your tasks** are in one pinned message, sorted by day. It changes silently, within a few seconds
+  of any change on the PC or the phone.
+- **Reminders** show what happened to them. Finish, snooze, change or delete a task on the PC, and
+  its reminder in the chat says so. Press a button in the chat, and the popup on the PC closes.
+
 - It works while Dayloom is running on your PC. Telegram keeps messages for up to 24 hours, so ones
-  sent while it was off are added later. "In 30 minutes" counts from when you sent it.
+  sent while it was off are added later, and the pinned list stays as it was until then. "In 30
+  minutes" counts from when you sent it.
 - Voice notes are turned into text on your PC, need the speech model, and can be up to a minute long.
 - Telegram can read messages sent to bots, so don't send anything secret. Your key is stored
   encrypted and isn't in the backups.

@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import earshot
+import numpy as np
 import pytest
 from earshot import Utterance
 
@@ -16,6 +17,7 @@ from dayloom.secret_file import SecretFile
 from dayloom.settings import Settings, SettingsFile
 from dayloom.store import Store
 from dayloom.voice import Voice
+from dayloom.wake_name import Known, NameProblem, WakeName
 
 
 class PretendSound:
@@ -30,6 +32,9 @@ class PretendSound:
             raise OSError("no microphone")
         self.opened += on_sound is not None
         self.on_sound = on_sound
+
+
+listened_for = []
 
 
 class PretendHandsFree:
@@ -64,7 +69,7 @@ def until(ready):
 
 @pytest.fixture
 def pc(tmp_path, reminders, monkeypatch):
-    monkeypatch.setattr(earshot, "WakeWord", lambda spellings: None)
+    monkeypatch.setattr(earshot, "WakeWord", lambda spellings: listened_for.append(spellings))
     monkeypatch.setattr(earshot, "HandsFree", PretendHandsFree)
     monkeypatch.setattr(ears_module, "TRY_AGAIN_SECONDS", 0.05)
     pc = SimpleNamespace(ready=True, popups=reminders, sound=PretendSound())
@@ -72,7 +77,8 @@ def pc(tmp_path, reminders, monkeypatch):
     pc.settings = SettingsFile(tmp_path / "settings.json")
     voice = Voice(tmp_path, load=Transcriber, is_ready=lambda _: pc.ready)
     gemini = Gemini(SecretFile(tmp_path / "gemini.key"))
-    pc.ears = Ears(pc.store, pc.settings, voice, gemini, pc.sound, reminders)
+    pc.name = WakeName(tmp_path / "wake_word.json")
+    pc.ears = Ears(pc.store, pc.settings, voice, gemini, pc.sound, reminders, pc.name)
     pc.ears.start()
     pc.turn = lambda on: pc.settings.save(Settings(hands_free=on))
     pc.note = lambda: reminders.showing()[0] if reminders.showing() else None
@@ -157,3 +163,30 @@ def test_opens_the_microphone_again_when_it_goes_silent(pc, monkeypatch):
     monkeypatch.setattr(ears_module, "NO_SOUND_SECONDS", 0.05)
     pc.turn(True)
     until(lambda: pc.sound.opened >= 3)
+
+
+def test_a_new_name_is_used_at_once(listening):
+    pc = listening
+    pc.name.known = Known(name="Hey Max", spellings=["max"], personal=["mine"])
+    pc.sound.on_sound("Buy milk tomorrow")  # wakes the thread, as real sound does all the time
+    until(lambda: listened_for[-1] == ["max", "mine"] and pc.ears.status().listening)
+    assert pc.ears.status().name == "Hey Max" and pc.ears.status().knows_voice
+
+
+def test_records_the_name(pc, monkeypatch):
+    monkeypatch.setattr(ears_module, "RECORDING_SECONDS", 0.01)
+    pc.sound.start = lambda: None
+    pc.sound.stop = lambda: np.full(100, 0.5, dtype="float32")
+    pc.ears.record_name()
+    assert pc.ears.status().recorded == 1
+    pc.ears.forget_recordings()
+    assert pc.ears.status().recorded == 0
+
+
+def test_recording_without_a_microphone_is_explained(pc):
+    def fail():
+        raise OSError("no microphone")
+
+    pc.sound.start = fail
+    with pytest.raises(NameProblem, match="can't use the microphone"):
+        pc.ears.record_name()

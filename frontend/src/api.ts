@@ -87,7 +87,31 @@ export function getHistory(search: string, day: string, limit: number): Promise<
   return request(`/api/history?${query}`)
 }
 
-export type EarsStatus = { listening: boolean; problem: string | null }
+export type EarsStatus = {
+  listening: boolean
+  problem: string | null
+  name: string // what it listens for
+  knows_voice: boolean // it has learned how this user says it
+  recorded: number // recordings made so far, of the ones it needs
+  needed: number
+}
+
+export function changeWakeName(name: string): Promise<EarsStatus> {
+  return send('PUT', '/api/ears/name', { name })
+}
+
+export function recordWakeName(): Promise<EarsStatus> {
+  return request('/api/ears/recordings', { method: 'POST' })
+}
+
+export function forgetRecordings(): Promise<EarsStatus> {
+  return request('/api/ears/recordings', { method: 'DELETE' })
+}
+
+/** Learns from the recordings. An empty name is filled in with what it hears. */
+export function learnVoice(name: string): Promise<{ recognised: number }> {
+  return send('POST', '/api/ears/learn', { name })
+}
 
 export function getEars(): Promise<EarsStatus> {
   return request('/api/ears')

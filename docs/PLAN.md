@@ -92,6 +92,8 @@ Steps 1 to 6 are finished. These were added afterwards:
 19. Daily backups: the last 7, in a folder the user picks, with the whole history as a file. Done when restoring one brings the tasks back and loses no history.
 20. Telegram, optional: add tasks from the phone with a message or a voice note, and get reminders there. Chosen over WhatsApp, which needs a second phone number and an online server. Done when only the user's own chat is listened to, and everything works without it.
 21. Wake word: say "Hey Nozick" and then the task, without touching anything. This completes step 13. Done when it is off by default, listens only on this PC, and every added task can be undone.
+22. The user's own wake word: change the name by typing or recording it, and learn how the user says it. Done when 5 recordings are enough, and none of them is saved.
+23. Sync between the PC and Telegram: a pinned list with the open tasks, and reminders that match on both sides. Chosen over Google Calendar, an online database and an Android app. Done when a change on either side shows on the other within seconds, also after Dayloom was closed.
 
 ## NOT NOW
 

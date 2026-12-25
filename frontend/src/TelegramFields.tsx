@@ -46,8 +46,8 @@ export function TelegramFields({ settings, change }: Props) {
     return (
       <form className="gemini" onSubmit={submit}>
         <p>
-          Add tasks from your phone by sending a message or a voice note, and get your reminders there too. It works
-          while Dayloom is running on this PC. Telegram can read what you send to a bot.
+          Add tasks from your phone by sending a message or a voice note, and see your tasks and reminders there too.
+          It works while Dayloom is running on this PC. Telegram can read what is in a chat with a bot.
         </p>
         <ol>
           <li>

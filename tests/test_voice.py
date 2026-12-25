@@ -19,6 +19,7 @@ from dayloom.sound import Sound
 from dayloom.store import Store
 from dayloom.telegram import Telegram
 from dayloom.voice import Voice
+from dayloom.wake_name import WakeName
 
 
 class Microphone:
@@ -57,8 +58,10 @@ def open_page(tmp_path, reminders):
         checker = ReminderChecker(store, print)
         sound = Sound(settings, tmp_path / "sounds")
         backups = Backups(store, settings, tmp_path)
-        telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
-        ears = Ears(store, settings, voice, gemini, sound, reminders)
+        telegram_key = SecretFile(tmp_path / "telegram.key")
+        telegram = Telegram(telegram_key, store, settings, voice, gemini, print)
+        name = WakeName(tmp_path / "wake_word.json")
+        ears = Ears(store, settings, voice, gemini, sound, reminders, name)
         app = create_app(
             store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
         )

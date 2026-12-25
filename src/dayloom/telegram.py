@@ -1,4 +1,4 @@
-"""Adding tasks and getting reminders through the user's own Telegram bot.
+"""Keeps the user's tasks the same here and in the chat with their own Telegram bot.
 
 Dayloom asks Telegram for new messages, so nothing on the internet needs to reach this PC.
 Anyone can write to a bot, so only the chat that has sent our secret code is listened to.
@@ -9,9 +9,10 @@ import json
 import logging
 import re
 import secrets
+from collections.abc import Callable
 from datetime import UTC, datetime
 from http.client import HTTPException
-from threading import Event, Thread
+from threading import Event, RLock, Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -19,12 +20,14 @@ import numpy as np
 import soundfile
 from earshot import Utterance
 from earshot.microphone import LONGEST_SECONDS, RATE
+from pingpost import Button
 from pydantic import BaseModel, ValidationError
 
 from dayloom.commands import CommandProblem, describe, run_command
 from dayloom.gemini import Gemini
 from dayloom.models import DueReminder
-from dayloom.popups import SNOOZE_MIN, handle_click, reminder_message
+from dayloom.phone_view import Alert, alert_state, task_list
+from dayloom.popups import SNOOZE_MIN, handle_click, reminder_buttons, reminder_message
 from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
 from dayloom.store import Store
@@ -35,6 +38,9 @@ log = logging.getLogger(__name__)
 SERVICE = "https://api.telegram.org"
 LISTEN_SECONDS = 25  # Telegram answers sooner if there is a message
 WAIT_SECONDS = 10
+SYNC_SECONDS = 2  # between looks at what has changed
+SYNC_RETRY_SECONDS = 30
+MOST_ALERTS = 20  # older ones stay as they are
 RETRY_SECONDS = (5, 30, 120, 300)  # for a reminder, when the internet is down
 
 HELP = (
@@ -64,6 +70,8 @@ class Link(BaseModel):
     bot: str
     code: str
     chat: int | None = None  # the user's chat, once it has sent the code
+    list_id: int | None = None  # the pinned message with the tasks
+    alerts: list[Alert] = []
 
 
 class Telegram:
@@ -74,11 +82,14 @@ class Telegram:
         settings: SettingsFile,
         voice: Voice,
         gemini: Gemini,
+        on_answer: Callable[[str], None],
         service: str = SERVICE,
     ) -> None:
         self._key_file = key_file
         self._store, self._settings, self._voice, self._gemini = store, settings, voice, gemini
+        self._on_answer = on_answer  # gets the value of a button pressed in the chat
         self._service = service
+        self._lock = RLock()  # for changes to the link
         self._stop = Event()
         self._problem: str | None = None
         self._link: Link | None = None
@@ -89,7 +100,8 @@ class Telegram:
 
     def start(self) -> None:
         if self._link:
-            Thread(target=self._listen, args=[self._link], name="telegram", daemon=True).start()
+            for work in (self._listen, self._sync):
+                Thread(target=work, args=[self._link], name="telegram", daemon=True).start()
 
     def stop(self) -> None:
         self._stop.set()  # not waited for, because it may be in the middle of a long question
@@ -130,14 +142,92 @@ class Telegram:
 
     def _remind(self, link: Link, reminder: DueReminder) -> None:
         message = reminder_message(reminder)
-        buttons = [(button.label, button.value) for button in message.buttons]
+        buttons = reminder_buttons(reminder.id, reminder.task_id)
         for wait in (*RETRY_SECONDS, None):
             try:
-                return self._send(link, f"⏰ {message.title}\n{message.body}", buttons)
+                text = f"⏰ {message.title}\n{message.body}"
+                sent = self._send(link, text, buttons)
+                alert = Alert(
+                    message_id=sent["message_id"],
+                    text=text,
+                    reminder_id=reminder.id,
+                    task_id=reminder.task_id,
+                    title=reminder.title,
+                )
+                with self._lock:
+                    # A snoozed reminder comes again. Its first message is finished.
+                    others = [a for a in link.alerts if a.reminder_id != reminder.id]
+                    link.alerts = [*others, alert][-MOST_ALERTS:]
+                    self._save(link)
+                return
             except (OSError, HTTPException, ValueError) as problem:
                 log.warning("Couldn't send a reminder to Telegram: %s", type(problem).__name__)
             if wait is None or self._stop.wait(wait) or self._link is not link:
                 return
+
+    def _save(self, link: Link) -> None:
+        if self._link is link:  # not disconnected meanwhile
+            self._key_file.save(link.model_dump_json())
+
+    def _sync(self, link: Link) -> None:
+        """Make the chat match the tasks, whatever changed them, until it is disconnected."""
+        shown = None  # the list as it is in the chat
+        while self._link is link and not self._stop.is_set():
+            wait = SYNC_SECONDS
+            if link.chat:
+                try:
+                    wanted = task_list(self._store.list_tasks(), datetime.now(UTC))
+                    if wanted != shown:
+                        self._show_list(link, wanted)
+                        shown = wanted
+                    self._update_alerts(link)
+                except Exception as problem:  # usually no internet
+                    log.warning("Couldn't update the Telegram chat: %s", type(problem).__name__)
+                    wait = SYNC_RETRY_SECONDS
+            self._stop.wait(wait)
+
+    def _show_list(self, link: Link, text: str) -> None:
+        """Change the pinned message. If there is none, or the user deleted it, make a new one."""
+        if link.list_id and self._edit(link, link.list_id, text):
+            return
+        message = {"chat_id": link.chat, "text": text, "disable_notification": True}
+        message["link_preview_options"] = {"is_disabled": True}
+        sent = self._call(link.token, "sendMessage", message)
+        with self._lock:
+            link.list_id = sent["message_id"]
+            self._save(link)
+        pin = {"chat_id": link.chat, "message_id": link.list_id, "disable_notification": True}
+        self._call(link.token, "pinChatMessage", pin)
+
+    def _update_alerts(self, link: Link) -> None:
+        with self._lock:  # one at a time, so an older look at the tasks can't win
+            tasks = self._store.list_tasks()
+            for alert in link.alerts:
+                state = alert_state(alert, tasks)
+                if state == alert.state:
+                    continue
+                text = f"{alert.text}\n\n{state}" if state else alert.text
+                buttons = [] if state else reminder_buttons(alert.reminder_id, alert.task_id)
+                self._edit(link, alert.message_id, text, buttons)
+                alert.state = state
+                self._save(link)
+
+    def _edit(self, link: Link, message_id: int, text: str, buttons: list[Button] = []) -> bool:
+        """False if the message is gone."""
+        message = {
+            "chat_id": link.chat,
+            "message_id": message_id,
+            "text": text,
+            "link_preview_options": {"is_disabled": True},
+            "reply_markup": keyboard(buttons),  # without buttons, the old ones go away
+        }
+        try:
+            self._call(link.token, "editMessageText", message)
+        except HTTPError as problem:
+            if problem.code != 400:
+                raise
+            return b"not modified" in problem.read()  # it already says that
+        return True
 
     def _listen(self, link: Link) -> None:
         """Ask for new messages until the bot is disconnected."""
@@ -177,7 +267,8 @@ class Telegram:
         if link.chat is None:
             if text.removeprefix("/start").strip().lower() == link.code:
                 link.chat = chat
-                self._key_file.save(link.model_dump_json())
+                with self._lock:
+                    self._save(link)
                 self._send(link, f"Connected to Dayloom.\n\n{HELP}")
             return
         if chat != link.chat:
@@ -202,7 +293,7 @@ class Telegram:
         except CommandProblem as problem:
             self._send(link, f"{heard}{problem}")
             return
-        undo = [("Undo", f"undo:{result.task.id}")]
+        undo = [Button(label="Undo", value=f"undo:{result.task.id}")]
         self._send(link, heard + "\n".join(describe(result)), undo)
 
     def _hear(self, link: Link, voice: dict) -> str:
@@ -225,25 +316,21 @@ class Telegram:
 
     def _click(self, link: Link, click: dict) -> None:
         worked = handle_click(click["data"], self._store, datetime.now(UTC))
+        self._on_answer(click["data"])
         action = click["data"].partition(":")[0]
         said = {"undo": "Removed", "done": "✓ Done", "snooze": f"Snoozed for {SNOOZE_MIN} min"}
         answer = said[action] if worked else "This task has changed since. Check it in Dayloom."
         # Buttons keep spinning on the phone until this answer.
         self._call(link.token, "answerCallbackQuery", {"callback_query_id": click["id"]})
         message = click["message"]
-        new = {  # it has no buttons, so they go away
-            "chat_id": link.chat,
-            "message_id": message["message_id"],
-            "text": f"{message.get('text', '')}\n\n{answer}",
-        }
-        self._call(link.token, "editMessageText", new)
+        if message["message_id"] in [alert.message_id for alert in link.alerts]:
+            self._update_alerts(link)
+        else:
+            self._edit(link, message["message_id"], f"{message.get('text', '')}\n\n{answer}")
 
-    def _send(self, link: Link, text: str, buttons: list[tuple[str, str]] = []) -> None:
-        message = {"chat_id": link.chat, "text": text}
-        if buttons:
-            row = [{"text": label, "callback_data": value} for label, value in buttons]
-            message["reply_markup"] = {"inline_keyboard": [row]}
-        self._call(link.token, "sendMessage", message)
+    def _send(self, link: Link, text: str, buttons: list[Button] = []) -> dict:
+        message = {"chat_id": link.chat, "text": text, "reply_markup": keyboard(buttons)}
+        return self._call(link.token, "sendMessage", message)
 
     def _call(self, token: str, method: str, body: dict | None = None, listen: int = 0):
         # Telegram wants the key in the address, so never log the address.
@@ -254,6 +341,11 @@ class Telegram:
         )
         with urlopen(request, timeout=listen + WAIT_SECONDS) as response:
             return json.load(response)["result"]
+
+
+def keyboard(buttons: list[Button]) -> dict:
+    row = [{"text": button.label, "callback_data": button.value} for button in buttons]
+    return {"inline_keyboard": [row] if row else []}
 
 
 def read_sound(data: bytes) -> np.ndarray:

@@ -59,6 +59,10 @@ h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
 .backup-row button { flex: none; margin: 0; padding: 6px 12px; color: inherit; border: 1px solid var(--line); }
 .card .backup-row select { flex: 1; width: auto; min-width: 0; }
 .hint { margin: 0; padding: 0 0 14px; color: var(--quiet); font-size: 14px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.card .wake-name { display: block; margin: 0; padding: 0 0 14px; }
+.wake-name input { width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 8px 10px; font-size: 14px; }
+.wake-name .buttons button { margin: 0; padding: 8px 14px; font-size: 14px; }
 .sure { padding: 0 0 14px; }
 .sure p { margin: 4px 0 12px; }
 .sure button { padding: 8px 16px; font-size: 14px; }

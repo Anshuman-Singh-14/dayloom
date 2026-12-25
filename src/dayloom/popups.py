@@ -125,6 +125,12 @@ class Popups:
         if value in [button.value for button in popup.buttons]:
             self._on_click(value)
 
+    def answered_elsewhere(self, value: str) -> None:
+        """Close the popups with this button, because it was pressed on the phone."""
+        for popup in self.showing():
+            if value in [button.value for button in popup.buttons]:
+                self.answer(popup.id, None)
+
     def close(self) -> None:
         """Close every popup, because Dayloom is quitting."""
         with self._lock:
@@ -154,18 +160,21 @@ class Popups:
             self.window.close()
 
 
+def reminder_buttons(reminder_id: UUID, task_id: UUID) -> list[pingpost.Button]:
+    return [
+        pingpost.Button(label=f"Snooze {SNOOZE_MIN} min", value=f"snooze:{reminder_id}"),
+        pingpost.Button(label="Done", value=f"done:{task_id}"),
+    ]
+
+
 def reminder_message(reminder: DueReminder) -> ReminderMessage:
     title = f"Missed: {reminder.title}" if reminder.missed else reminder.title
     due = f"{reminder.due_at.astimezone(LOCAL):%a %d %b, %I:%M %p}"
-    buttons = [
-        pingpost.Button(label=f"Snooze {SNOOZE_MIN} min", value=f"snooze:{reminder.id}"),
-        pingpost.Button(label="Done", value=f"done:{reminder.task_id}"),
-    ]
     return ReminderMessage(
         channel="popup",
         title=title,
         body=f"Due {due}",
-        buttons=buttons,
+        buttons=reminder_buttons(reminder.id, reminder.task_id),
         priority=reminder.priority,
     )
 

@@ -26,6 +26,7 @@ from dayloom.sound import Devices, Sound, SoundProblem
 from dayloom.store import ReminderTooEarly, Store, TaskNotFound, TimeTaken
 from dayloom.telegram import Telegram, TelegramProblem, TelegramStatus
 from dayloom.voice import Heard, Voice, VoiceProblem, VoiceStatus
+from dayloom.wake_name import NameProblem
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -44,6 +45,14 @@ class Command(BaseModel):
 
 class ChosenBackup(BaseModel):
     name: str
+
+
+class WakeWordName(BaseModel):
+    name: str
+
+
+class Recognised(BaseModel):
+    recognised: int  # how many of the user's recordings
 
 
 class SecretKey(BaseModel):
@@ -243,6 +252,29 @@ def create_app(
     @app.get("/api/ears")
     def ears_status() -> EarsStatus:
         return ears.status()
+
+    @app.put("/api/ears/name")
+    def change_wake_name(new: WakeWordName) -> EarsStatus:
+        ears.change_name(new.name)
+        return ears.status()
+
+    @app.post("/api/ears/recordings", status_code=201)
+    def record_wake_name() -> EarsStatus:
+        ears.record_name()
+        return ears.status()
+
+    @app.delete("/api/ears/recordings")
+    def forget_recordings() -> EarsStatus:
+        ears.forget_recordings()
+        return ears.status()
+
+    @app.post("/api/ears/learn")
+    def learn_voice(new: WakeWordName) -> Recognised:
+        return Recognised(recognised=ears.learn_voice(new.name))
+
+    @app.exception_handler(NameProblem)
+    def name_problem(request: Request, problem: NameProblem) -> JSONResponse:
+        return JSONResponse({"detail": str(problem)}, status_code=422)
 
     @app.get("/api/voice")
     def voice_status() -> VoiceStatus:
