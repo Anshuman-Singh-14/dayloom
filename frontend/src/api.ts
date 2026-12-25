@@ -57,6 +57,7 @@ export type Settings = {
   keep_popups: boolean
   priorities_on: boolean
   priorities: Priority[]
+  hands_free: boolean // listen for "Hey Nozick"
   telegram_reminders: boolean
   backups_on: boolean
   backup_folder: string // empty means next to the database
@@ -84,6 +85,12 @@ export type History = {
 export function getHistory(search: string, day: string, limit: number): Promise<History> {
   const query = new URLSearchParams({ search, limit: `${limit}`, ...(day && { day }) })
   return request(`/api/history?${query}`)
+}
+
+export type EarsStatus = { listening: boolean; problem: string | null }
+
+export function getEars(): Promise<EarsStatus> {
+  return request('/api/ears')
 }
 
 export type TelegramStatus = {

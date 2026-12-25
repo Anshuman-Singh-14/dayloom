@@ -14,7 +14,6 @@ from http.client import HTTPException
 from threading import Event, Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
-from uuid import UUID
 
 import numpy as np
 import soundfile
@@ -22,14 +21,13 @@ from earshot import Utterance
 from earshot.microphone import LONGEST_SECONDS, RATE
 from pydantic import BaseModel, ValidationError
 
-from dayloom.commands import CommandProblem, CommandResult, run_command
+from dayloom.commands import CommandProblem, describe, run_command
 from dayloom.gemini import Gemini
-from dayloom.models import DueReminder, TaskChange
+from dayloom.models import DueReminder
 from dayloom.popups import SNOOZE_MIN, handle_click, reminder_message
 from dayloom.secret_file import SecretFile
 from dayloom.settings import SettingsFile
-from dayloom.store import Store, TaskNotFound
-from dayloom.timezone import LOCAL
+from dayloom.store import Store
 from dayloom.voice import Voice, VoiceProblem
 
 log = logging.getLogger(__name__)
@@ -205,7 +203,7 @@ class Telegram:
             self._send(link, f"{heard}{problem}")
             return
         undo = [("Undo", f"undo:{result.task.id}")]
-        self._send(link, heard + _describe(result), undo)
+        self._send(link, heard + "\n".join(describe(result)), undo)
 
     def _hear(self, link: Link, voice: dict) -> str:
         """Turn a voice note into text, on this PC."""
@@ -226,16 +224,8 @@ class Telegram:
         return text
 
     def _click(self, link: Link, click: dict) -> None:
-        action, _, id = click["data"].partition(":")
-        now = datetime.now(UTC)
-        if action == "undo":
-            try:
-                self._store.change_task(UUID(id), TaskChange(deleted=True), now)
-                worked = True
-            except TaskNotFound:
-                worked = False
-        else:
-            worked = handle_click(click["data"], self._store, now)
+        worked = handle_click(click["data"], self._store, datetime.now(UTC))
+        action = click["data"].partition(":")[0]
         said = {"undo": "Removed", "done": "✓ Done", "snooze": f"Snoozed for {SNOOZE_MIN} min"}
         answer = said[action] if worked else "This task has changed since. Check it in Dayloom."
         # Buttons keep spinning on the phone until this answer.
@@ -279,21 +269,3 @@ def read_sound(data: bytes) -> np.ndarray:
     length = len(sound) * RATE // rate
     pitches = np.fft.rfft(sound)[: length // 2 + 1]
     return (np.fft.irfft(pitches, length) * (length / len(sound))).astype("float32")
-
-
-def _describe(result: CommandResult) -> str:
-    """The task that was added, so the user can check it."""
-    task = result.task
-    lines = [f"Added: {task.title}"]
-    if task.due_at:
-        due = task.due_at.astimezone(LOCAL)
-        lines.append(f"Due {due:%a %d %b, %I:%M %p}" if task.has_time else f"Due {due:%a %d %b}")
-    if task.repeat_days:
-        days = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-        lines.append("Every " + ", ".join(days[day] for day in task.repeat_days))
-    if task.reminders:
-        times = [f"{r.fire_at.astimezone(LOCAL):%a %d %b, %I:%M %p}" for r in task.reminders]
-        lines.append("Reminder: " + "; ".join(times))
-    if not result.sure:
-        lines.append("I had to guess a little, so please check it.")
-    return "\n".join(lines)

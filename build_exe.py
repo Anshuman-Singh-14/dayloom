@@ -24,6 +24,8 @@ PyInstaller.__main__.run([
     f"--add-data={WEB_FOLDER}:dayloom/web",
     "--collect-data=onnx_asr",  # small files it needs to prepare sound for the speech model
     "--copy-metadata=onnx-asr",  # it looks up its own version when it starts
+    "--collect-data=earshot",  # the wake word model
+    "--collect-binaries=sherpa_onnx",
     f"--specpath={BUILD}",
     f"--workpath={BUILD}",
     f"--distpath={ROOT / 'dist'}",

@@ -15,6 +15,7 @@ from pydantic import AwareDatetime, BaseModel, PositiveInt, SecretStr
 from dayloom import popups
 from dayloom.backup import BackupProblem, Backups, BackupStatus
 from dayloom.commands import CommandProblem, CommandResult, run_command
+from dayloom.ears import Ears, EarsStatus
 from dayloom.gemini import Gemini, GeminiProblem, GeminiStatus
 from dayloom.history import HistoryPage
 from dayloom.models import NewTask, ScheduledTime, Suggestion, Task, TaskChange
@@ -63,6 +64,7 @@ def create_app(
     reminders: Popups,
     backups: Backups,
     telegram: Telegram,
+    ears: Ears,
     web_folder: Path = WEB_FOLDER,
 ) -> FastAPI:
     @asynccontextmanager
@@ -70,7 +72,9 @@ def create_app(
         checker.start()
         backups.start()
         telegram.start()
+        ears.start()
         yield
+        ears.stop()
         telegram.stop()
         backups.stop()
         checker.stop()
@@ -235,6 +239,10 @@ def create_app(
     @app.exception_handler(TelegramProblem)
     def telegram_problem(request: Request, problem: TelegramProblem) -> JSONResponse:
         return JSONResponse({"detail": str(problem)}, status_code=422)
+
+    @app.get("/api/ears")
+    def ears_status() -> EarsStatus:
+        return ears.status()
 
     @app.get("/api/voice")
     def voice_status() -> VoiceStatus:

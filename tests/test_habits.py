@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
 from dayloom.backup import Backups
+from dayloom.ears import Ears
 from dayloom.gemini import Gemini
 from dayloom.models import NewTask, TaskChange
 from dayloom.reminders import ReminderChecker
@@ -136,7 +137,10 @@ def test_a_sentence_makes_a_habit_and_problems_are_explained(store, tmp_path, re
     backups = Backups(store, settings, tmp_path)
     voice = Voice(tmp_path)
     telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
-    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, telegram)
+    ears = Ears(store, settings, voice, gemini, sound, reminders)
+    app = create_app(
+        store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
+    )
     client = TestClient(app, base_url="http://127.0.0.1:8765")
 
     made = client.post("/api/commands", json={"text": "gym every monday 7 am"}).json()

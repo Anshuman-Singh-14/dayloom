@@ -138,3 +138,13 @@ def test_the_popup_knows_the_priority(store, sent):
     open_app(store, NOW).check(due)
 
     assert [(m.title, m.priority) for m in sent] == [("lab", "high")]
+
+
+@pytest.mark.parametrize("text", ["Add milk to my list.", "add milk to the to-do list", "add milk"])
+def test_adding_to_my_list(store, text):
+    assert type_in(text, store).task.title.lower() == "add milk"
+
+
+def test_a_list_can_be_part_of_a_task(store):
+    title = type_in("send the guest list to Ravi tomorrow", store).task.title
+    assert title == "send the guest list to Ravi"

@@ -1,19 +1,24 @@
 """The microphone, speaker and alarm chosen in Settings. Until one is chosen, Windows decides."""
 
+import logging
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
 
+import numpy as np
 import sounddevice
-from earshot import Microphone
+from earshot import Microphone, open_microphone
+from earshot.microphone import RATE
 from pydantic import BaseModel
 
 from dayloom.jingle import write_jingle
 from dayloom.player import Player
-from dayloom.settings import SettingsFile
+from dayloom.settings import Settings, SettingsFile
 
 # Windows offers every device through several systems. This is the modern one.
 SYSTEM = "Windows WASAPI"
+log = logging.getLogger(__name__)
 FILE_TYPES = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".wma"}
 
 
@@ -40,27 +45,78 @@ class Sound:
         self._microphone = microphone or Microphone()
         self._recording = False
         self._lock = Lock()  # looking for new devices would cut off a recording
+        self._on_sound: Callable[[np.ndarray], None] | None = None
+        self._stream = None  # the microphone, while it listens for the wake word
+        self._stream_device = ""
+        settings.listeners.append(self._follow)
 
     def devices(self) -> Devices:
         with self._lock:
             self._look_again()
-            return Devices(
-                microphones=self._names("max_input_channels"),
-                speakers=self._names("max_output_channels"),
-            )
+            try:
+                return Devices(
+                    microphones=self._names("max_input_channels"),
+                    speakers=self._names("max_output_channels"),
+                )
+            finally:
+                self._keep_listening()
+
+    def listen(self, on_sound: Callable[[np.ndarray], None] | None) -> None:
+        """Send every tenth of a second to on_sound, until this is called with None.
+
+        It pauses while the user records with the microphone button.
+        """
+        with self._lock:
+            self._on_sound = on_sound
+            self._stop_listening()
+            if on_sound and not self._recording:
+                self._look_again()
+                self._start_listening()
+
+    def _start_listening(self) -> None:
+        self._stream_device = self._settings.current.microphone
+        device = self._connected(self._stream_device)
+        self._stream = open_microphone(self._on_sound, device, block=RATE // 10)
+
+    def _stop_listening(self) -> None:
+        if self._stream:
+            self._stream.close()
+            self._stream = None
+
+    def _keep_listening(self) -> None:
+        """Turn the microphone on again after a pause."""
+        if self._on_sound and not self._recording:
+            try:
+                self._start_listening()
+            except Exception:  # Ears notices the silence, and tries again
+                log.exception("Could not go on listening")
+
+    def _follow(self, settings: Settings) -> None:
+        """Change to another microphone when the user picks one."""
+        with self._lock:
+            if self._stream and settings.microphone != self._stream_device:
+                self._look_again()
+                self._keep_listening()
 
     # start() and stop() let Voice use this as its microphone.
     def start(self) -> None:
         with self._lock:
             self._look_again()
-            chosen = self._connected(self._settings.current.microphone)
-            self._microphone.start(chosen)
-            self._recording = True
+            try:
+                chosen = self._connected(self._settings.current.microphone)
+                self._microphone.start(chosen)
+                self._recording = True
+            except Exception:
+                self._keep_listening()
+                raise
 
     def stop(self):
         with self._lock:
             self._recording = False
-            return self._microphone.stop()
+            try:
+                return self._microphone.stop()
+            finally:
+                self._keep_listening()
 
     def ring(self, priority: str | None = None) -> None:
         """Start the alarm on the chosen speaker. A priority can have its own sound."""
@@ -105,6 +161,7 @@ class Sound:
     def _look_again(self) -> None:
         """The audio library only notices plugged and unplugged devices when it restarts."""
         if not self._recording:
+            self._stop_listening()
             sounddevice._terminate()
             sounddevice._initialize()
 

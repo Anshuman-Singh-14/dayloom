@@ -58,6 +58,7 @@ h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
 .backup-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line); }
 .backup-row button { flex: none; margin: 0; padding: 6px 12px; color: inherit; border: 1px solid var(--line); }
 .card .backup-row select { flex: 1; width: auto; min-width: 0; }
+.hint { margin: 0; padding: 0 0 14px; color: var(--quiet); font-size: 14px; }
 .sure { padding: 0 0 14px; }
 .sure p { margin: 4px 0 12px; }
 .sure button { padding: 8px 16px; font-size: 14px; }

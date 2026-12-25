@@ -34,6 +34,7 @@ class Settings(BaseModel):
     # Names of sound devices. Empty means the one Windows uses.
     microphone: str = ""
     speaker: str = ""
+    hands_free: bool = False  # listen for "Hey Nozick" all the time
     alarm: str = ""  # one of the user's own sound files. Empty means Dayloom's jingle
     keep_popups: bool = False  # a reminder stays until it is answered, not only while it rings
     priorities_on: bool = True  # turning this off keeps the list, and every task's priority

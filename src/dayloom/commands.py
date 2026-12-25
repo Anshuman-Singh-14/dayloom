@@ -15,6 +15,11 @@ from dayloom.timezone import LOCAL
 
 SURE = 0.9  # below this, switchboard had to guess something
 
+# "Add milk to my list" is about milk.
+TO_MY_LIST = re.compile(
+    r"^\s*(add\b.+?) to (?:my|the) (?:to-?do |task )?(?:list|tasks)\b", re.IGNORECASE
+)
+
 board = Switchboard()
 planner.register(board)
 
@@ -58,7 +63,8 @@ def run_command(
     if settings.priorities_on:
         priority, text = take_priority(utterance.text, settings.priorities)
         utterance = utterance.model_copy(update={"text": text})
-    result = understand(utterance, gemini)
+    text = TO_MY_LIST.sub(r"\1", utterance.text)
+    result = understand(utterance.model_copy(update={"text": text}), gemini)
     if result is None:
         raise CommandProblem("I couldn't find a task in that. What do you need to do?")
     if result.reminder_offsets_min and not result.has_time:
@@ -72,3 +78,21 @@ def run_command(
     return CommandResult(
         task=store.add_task(new, utterance.timestamp), sure=result.confidence >= SURE
     )
+
+
+def describe(result: CommandResult) -> list[str]:
+    """What was added, so the user can check it. One line for each part."""
+    task = result.task
+    lines = [f"Added: {task.title}"]
+    if task.due_at:
+        due = task.due_at.astimezone(LOCAL)
+        lines.append(f"Due {due:%a %d %b, %I:%M %p}" if task.has_time else f"Due {due:%a %d %b}")
+    if task.repeat_days:
+        days = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        lines.append("Every " + ", ".join(days[day] for day in task.repeat_days))
+    if task.reminders:
+        times = [f"{r.fire_at.astimezone(LOCAL):%a %d %b, %I:%M %p}" for r in task.reminders]
+        lines.append("Reminder: " + "; ".join(times))
+    if not result.sure:
+        lines.append("I had to guess a little, so please check it.")
+    return lines

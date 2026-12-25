@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from dayloom.api import create_app
 from dayloom.backup import Backups
 from dayloom.commands import CommandProblem, run_command
+from dayloom.ears import Ears
 from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
@@ -164,7 +165,10 @@ def test_key_is_checked_encrypted_and_never_shown(google, key_file, store, tmp_p
     backups = Backups(store, settings, tmp_path)
     voice = Voice(tmp_path)
     telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
-    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, telegram)
+    ears = Ears(store, settings, voice, gemini, sound, reminders)
+    app = create_app(
+        store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
+    )
     page = TestClient(app, base_url="http://127.0.0.1:8765")
     saved = tmp_path / "gemini.key"
     assert page.get("/api/gemini").json() == {"connected": False}

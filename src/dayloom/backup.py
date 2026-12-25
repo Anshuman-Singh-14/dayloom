@@ -26,7 +26,9 @@ SUBFOLDER = "Dayloom backups"  # inside the folder the user picks
 NAME = re.compile(r"Dayloom (\d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d)( before restore)?\.zip")
 TIME = "%Y-%m-%d %H.%M.%S"
 # These describe this PC, so a backup doesn't change them.
-KEPT_SETTINGS = {"backups_on", "backup_folder", "start_with_windows", "microphone", "speaker"}
+KEPT_SETTINGS = {
+    "backups_on", "backup_folder", "start_with_windows", "microphone", "speaker", "hands_free"
+}  # fmt: skip
 
 log = logging.getLogger(__name__)
 

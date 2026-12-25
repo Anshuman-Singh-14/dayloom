@@ -9,6 +9,7 @@ from dayloom import popups, single_copy, startup
 from dayloom.api import WEB_FOLDER, create_app
 from dayloom.backup import Backups
 from dayloom.desktop import draw_icon, run_window
+from dayloom.ears import Ears
 from dayloom.gemini import Gemini
 from dayloom.models import DueReminder
 from dayloom.popup_window import PopupWindow
@@ -77,8 +78,9 @@ def main() -> None:
             popups.show_reminder(reminder)
 
         checker = ReminderChecker(store, notify)
+        ears = Ears(store, settings, voice, gemini, sound, reminders)
         app = create_app(
-            store, checker, settings, voice, gemini, sound, reminders, backups, telegram
+            store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
         )
         with running(app) as url:
             run_window(url, icon_file, settings, reminders, hidden)

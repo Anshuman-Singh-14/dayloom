@@ -93,8 +93,8 @@ the box so you can check them. Nothing is added until you press **Add**.
 
 - The first time, it asks to download a speech model (646 MB) to `%LOCALAPPDATA%\Dayloom\voice`.
   After that it works offline.
-- Your voice stays on this PC. The microphone is only on while the button is red, for a minute at
-  most, and recordings are never saved.
+- Your voice stays on this PC, and recordings are never saved. The microphone is only on while the
+  button is red, for a minute at most, unless you use Hands-free.
 - It understands English only.
 - The model uses about 850 MB of memory, so it's released after 5 minutes without use. The next
   time takes a few seconds longer.
@@ -102,6 +102,20 @@ the box so you can check them. Nothing is added until you press **Add**.
 The model is [Parakeet TDT 0.6B v2](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) by NVIDIA,
 [converted to ONNX](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx) by istupakov and
 used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Hands-free: "Hey Nozick"
+
+Turn on **Settings > Hands-free**, then say "Hey Nozick, remind me about dbms lab in 30 minutes" in
+one go, or pause after the name until **Listening…** appears. When you stop talking, the task is
+added. A popup shows it for 8 seconds, with **Undo**.
+
+- It's off until you turn it on, and the microphone is then on for as long as Dayloom is running.
+  Windows shows its microphone symbol in the taskbar.
+- Everything happens on this PC. Sound from before "Hey Nozick" is forgotten after 5 seconds, and
+  nothing is saved. If you use Gemini, it may get the text of a sentence, as when you type it.
+- It needs the same speech model as the microphone button, and takes about 6% of one processor core.
+- It listens for 5 seconds after the name, and stops after a pause of 1.3 seconds.
+- It can mishear, or wake up by mistake, for example because of a video.
 
 ## Gemini (optional)
 

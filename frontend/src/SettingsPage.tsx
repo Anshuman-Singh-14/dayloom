@@ -1,6 +1,7 @@
 import { AppearanceFields } from './AppearanceFields.tsx'
 import { BackupFields } from './BackupFields.tsx'
 import { GeminiKey } from './GeminiKey.tsx'
+import { HandsFreeFields } from './HandsFreeFields.tsx'
 import { PriorityFields } from './PriorityFields.tsx'
 import { ReminderFields } from './ReminderFields.tsx'
 import { SoundFields } from './SoundFields.tsx'
@@ -55,6 +56,11 @@ export function SettingsPage({ settings, change, error, onBack }: Props) {
               onChange={(priorities_on) => change({ priorities_on })}
             />
             {fields.settings.priorities_on && <PriorityFields {...fields} alarms={alarms} />}
+          </section>
+
+          <h3>Hands-free</h3>
+          <section className="card">
+            <HandsFreeFields {...fields} />
           </section>
 
           <h3>Sound</h3>

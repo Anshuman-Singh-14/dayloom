@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from dayloom import voice
 from dayloom.api import create_app
 from dayloom.backup import Backups
+from dayloom.ears import Ears
 from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
@@ -57,8 +58,9 @@ def open_page(tmp_path, reminders):
         sound = Sound(settings, tmp_path / "sounds")
         backups = Backups(store, settings, tmp_path)
         telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+        ears = Ears(store, settings, voice, gemini, sound, reminders)
         app = create_app(
-            store, checker, settings, voice, gemini, sound, reminders, backups, telegram
+            store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
         )
         return TestClient(app, base_url="http://127.0.0.1:8765")
 
@@ -85,7 +87,7 @@ def test_speech_comes_back_as_text_but_adds_nothing(open_page):
 
 
 def test_the_model_is_loaded_again_after_a_break(open_page, monkeypatch):
-    monkeypatch.setattr(voice, "KEEP_SECONDS", 0.05)
+    monkeypatch.setattr(voice, "KEEP_SECONDS", 0.5)
     loaded = []
 
     def load(folder):
@@ -96,7 +98,7 @@ def test_the_model_is_loaded_again_after_a_break(open_page, monkeypatch):
     for _ in range(2):
         page.post("/api/voice/start")
         assert page.post("/api/voice/stop").json()["text"]
-        Event().wait(0.3)
+        Event().wait(0.8)
     assert len(loaded) == 2
 
 

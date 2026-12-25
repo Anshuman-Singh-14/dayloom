@@ -4,7 +4,7 @@ import logging
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from threading import Lock, Thread
+from threading import Lock, Thread, Timer
 from typing import Protocol
 from uuid import UUID, uuid4
 
@@ -63,6 +63,7 @@ class Popups:
         self._alarm, self.window, self._on_click = alarm, window, on_click
         self._settings = settings
         self._showing: list[Popup] = []
+        self._note: Popup | None = None  # a silent message below the reminders
         self._lock = Lock()
         self._round = 0  # goes up with every new popup
 
@@ -72,7 +73,7 @@ class Popups:
             popup = Popup(id=uuid4(), **message.model_dump(exclude={"channel"}))
             self._showing.append(popup)
             self._round += 1
-            self.window.show(len(self._showing))
+            self._fit_window()
             try:
                 self._alarm.ring(popup.priority)
             except Exception:  # better a silent popup than none
@@ -80,25 +81,54 @@ class Popups:
         Thread(target=self._wait, args=(self._round,), name="popup", daemon=True).start()
 
     def showing(self) -> list[Popup]:
-        return self._showing
+        return ([self._note] if self._note else []) + self._showing
+
+    def note(
+        self, title: str, body: str, buttons: list[pingpost.Button], seconds: float
+    ) -> None:
+        """Show a silent message for a while, instead of any earlier one."""
+        note = Popup(id=uuid4(), title=title, body=body, buttons=buttons)
+        with self._lock:
+            self._note = note
+            self._fit_window()
+
+        def end() -> None:
+            with self._lock:
+                if self._note is note:
+                    self._note = None
+                    self._fit_window()
+
+        timer = Timer(seconds, end)
+        timer.daemon = True
+        timer.start()
+
+    def clear_note(self) -> None:
+        with self._lock:
+            self._note = None
+            self._fit_window()
 
     def answer(self, popup_id: UUID, value: str | None) -> None:
         """Close one popup. value is the button's, or None if it was only dismissed."""
         with self._lock:
-            popup = next((p for p in self._showing if p.id == popup_id), None)
+            popup = next((p for p in self.showing() if p.id == popup_id), None)
             if popup is None:
                 return  # it closed by itself just before the click
-            self._showing = [p for p in self._showing if p is not popup]
-            if self._showing:
-                self.window.show(len(self._showing))
+            if popup is self._note:
+                self._note = None
+                self._fit_window()
             else:
-                self._close()
+                self._showing = [p for p in self._showing if p is not popup]
+                if self._showing:
+                    self._fit_window()
+                else:
+                    self._close()
         if value in [button.value for button in popup.buttons]:
             self._on_click(value)
 
     def close(self) -> None:
         """Close every popup, because Dayloom is quitting."""
         with self._lock:
+            self._note = None
             self._close()
 
     def _wait(self, this_round: int) -> None:
@@ -115,7 +145,13 @@ class Popups:
     def _close(self) -> None:
         self._showing = []
         self._alarm.stop_ringing()
-        self.window.close()
+        self._fit_window()
+
+    def _fit_window(self) -> None:
+        if showing := self.showing():
+            self.window.show(len(showing))
+        else:
+            self.window.close()
 
 
 def reminder_message(reminder: DueReminder) -> ReminderMessage:
@@ -158,9 +194,10 @@ def handle_click(value: str, store: Store, now: datetime) -> bool:
     action, _, id = value.partition(":")
     if action == "snooze":
         return store.snooze(UUID(id), now + timedelta(minutes=SNOOZE_MIN), now)
-    if action == "done":
+    if action in ("done", "undo"):  # undo takes back a task that was just added
+        change = TaskChange(done=True) if action == "done" else TaskChange(deleted=True)
         try:
-            store.change_task(UUID(id), TaskChange(done=True), now)
+            store.change_task(UUID(id), change, now)
             return True
         except TaskNotFound:
             pass

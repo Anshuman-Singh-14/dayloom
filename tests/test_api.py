@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from dayloom.api import create_app
 from dayloom.backup import Backups
+from dayloom.ears import Ears
 from dayloom.gemini import Gemini
 from dayloom.reminders import ReminderChecker
 from dayloom.secret_file import SecretFile
@@ -39,7 +40,10 @@ def client(tmp_path, shown, reminders):
     backups = Backups(store, settings, tmp_path)
     voice = Voice(tmp_path)
     telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
-    app = create_app(store, checker, settings, voice, gemini, sound, reminders, backups, telegram)
+    ears = Ears(store, settings, voice, gemini, sound, reminders)
+    app = create_app(
+        store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears
+    )
     with TestClient(app, base_url=US) as client:
         yield client
 
@@ -111,8 +115,9 @@ def test_serves_the_page_without_hiding_the_api(tmp_path, reminders):
     sound = Sound(settings, tmp_path / "sounds")
     backups = Backups(store, settings, tmp_path)
     telegram = Telegram(SecretFile(tmp_path / "telegram.key"), store, settings, voice, gemini)
+    ears = Ears(store, settings, voice, gemini, sound, reminders)
     app = create_app(
-        store, checker, settings, voice, gemini, sound, reminders, backups, telegram, tmp_path
+        store, checker, settings, voice, gemini, sound, reminders, backups, telegram, ears, tmp_path
     )
 
     with TestClient(app, base_url=US) as client:
@@ -138,7 +143,7 @@ def test_settings_can_be_read_and_changed(client):
     own = {"id": "1", "name": "Urgent", "color": "#ff0000", "alarm": None}
     levels = {"keep_popups": True, "priorities_on": False, "priorities": [own]}
     new = looks | levels | sound | hours | {"start_with_windows": False, "setup_done": True}
-    new |= {"backups_on": False, "telegram_reminders": False, "backup_folder": "D:\\"}
+    new |= {"backups_on": False, "hands_free": True, "telegram_reminders": False, "backup_folder": "D:\\"}
 
     assert client.put("/api/settings", json=new).status_code == 200
     assert client.put("/api/settings", json=new | {"tint": 101}).status_code == 422

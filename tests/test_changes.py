@@ -2,6 +2,7 @@
 
 import sqlite3
 from datetime import UTC, datetime, timedelta
+from threading import Thread
 from uuid import uuid4
 
 import pytest
@@ -140,3 +141,27 @@ def test_a_database_from_version_0_1_0_keeps_its_tasks(store, tmp_path):
 
     assert upgraded.list_tasks() == [task]  # including "30 minutes before"
     Store(tmp_path / "dayloom.db")  # opening it again is fine
+
+
+def test_changes_at_the_same_time_wait_for_each_other(store):
+    task = store.add_task(LAB, NOW)
+    problems = []
+
+    def repeat(change):
+        try:
+            for _ in range(40):
+                change()
+        except Exception as problem:
+            problems.append(problem)
+
+    changes = [
+        lambda: store.edit_task(task.id, LAB, NOW),
+        lambda: store.claim_due_reminders(NOW, missed_before=NOW),
+        lambda: store.edit_task(task.id, LAB, NOW),
+    ]
+    threads = [Thread(target=repeat, args=[change]) for change in changes]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert problems == []

@@ -101,3 +101,28 @@ def test_a_broken_sound_still_shows_the_popup(reminders, monkeypatch):
 
     assert reminders.window.size == 1
     wait_until_closed(reminders)
+
+
+def test_a_note_is_silent_and_goes_away(reminders):
+    reminders.note("Listening…", "", [], seconds=60)
+    reminders.note("Added: lab", "", [Button(label="Undo", value="undo:1")], seconds=0.2)
+    assert [popup.title for popup in reminders.showing()] == ["Added: lab"]
+    assert (reminders.window.size, reminders._alarm.rung) == (1, 0)
+    wait_until_closed(reminders)
+
+
+def test_a_note_and_a_reminder_share_the_window(reminders):
+    reminders.note("Added: lab", "", [Button(label="Undo", value="undo:1")], seconds=60)
+    reminders(message())
+    assert reminders.window.size == 2
+
+    reminders.answer(reminders.showing()[0].id, "undo:1")
+    assert reminders.clicked == ["undo:1"]
+    assert (reminders.window.size, reminders._alarm.ringing) == (1, True)  # it still rings
+
+    reminders.note("Added: gym", "", [], seconds=60)
+    reminders._alarm.ringing = False
+    time.sleep(0.6)
+    assert [popup.title for popup in reminders.showing()] == ["Added: gym"]
+    reminders.clear_note()
+    wait_until_closed(reminders)

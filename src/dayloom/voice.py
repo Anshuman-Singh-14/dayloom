@@ -9,6 +9,8 @@ import earshot
 import numpy as np
 from pydantic import BaseModel
 
+from dayloom.spoken import with_digits
+
 KEEP_SECONDS = 5 * 60  # the model takes about 850 MB of memory, so don't keep it for ever
 log = logging.getLogger(__name__)
 
@@ -80,8 +82,11 @@ class Voice:
                 "I can't use the microphone. Check that one is connected, and that Windows"
                 " Settings > Privacy & security > Microphone allows desktop apps."
             ) from None
-        self._keep()
-        # Get the model ready while the user is still speaking.
+        self.prepare()
+
+    def prepare(self) -> None:
+        """Get the model ready while the user is still speaking."""
+        self._forget_later()
         Thread(target=self._get_transcriber, name="voice model", daemon=True).start()
 
     def stop(self) -> Heard:
@@ -90,19 +95,16 @@ class Voice:
 
     def transcribe(self, sound: np.ndarray) -> str:
         """Turn a recording into text."""
-        self._keep()
-        try:
-            return self._get_transcriber().transcribe(sound).text
-        finally:
-            self._keep()
-            self._forgetting = Timer(KEEP_SECONDS, self._forget)
-            self._forgetting.daemon = True
-            self._forgetting.start()
+        self._forget_later()
+        return with_digits(self._get_transcriber().transcribe(sound).text)
 
-    def _keep(self) -> None:
-        """Don't forget the model while it is in use."""
+    def _forget_later(self) -> None:
+        """Keep the model for a while after its last use."""
         if self._forgetting:
             self._forgetting.cancel()
+        self._forgetting = Timer(KEEP_SECONDS, self._forget)
+        self._forgetting.daemon = True
+        self._forgetting.start()
 
     def _forget(self) -> None:
         with self._loading:

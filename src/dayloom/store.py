@@ -129,13 +129,21 @@ class Store:
             history.start(db, _utc(datetime.now(UTC)))
 
     @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
+    def _connect(self, reading: bool = False) -> Iterator[sqlite3.Connection]:
         """One connection per operation, so any thread can use the store."""
-        db = sqlite3.connect(self._path, autocommit=False)
+        db = sqlite3.connect(self._path, autocommit=True)
         db.row_factory = sqlite3.Row
         try:
-            with db:  # commits at the end, or undoes everything after an error
+            # IMMEDIATE makes changes wait for each other from the start. Without it, one that
+            # reads first fails with "database is locked" if another one is writing.
+            db.execute("BEGIN" if reading else "BEGIN IMMEDIATE")
+            try:
                 yield db
+                db.execute("COMMIT")
+            except BaseException:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
         finally:
             db.close()
 
@@ -234,7 +242,7 @@ class Store:
 
     def list_tasks(self) -> list[Task]:
         """Soonest first, tasks without a date last."""
-        with self._connect() as db:
+        with self._connect(reading=True) as db:
             tasks = db.execute(
                 "SELECT * FROM tasks WHERE deleted_at IS NULL ORDER BY due_at IS NULL, due_at"
             ).fetchall()
@@ -304,11 +312,11 @@ class Store:
         day: date | None = None,
         limit: int = 100,
     ) -> history.HistoryPage:
-        with self._connect() as db:
+        with self._connect(reading=True) as db:
             return history.read(db, priorities, search, day, limit)
 
     def write_history(self, path: Path, priorities: list[Priority]) -> None:
-        with self._connect() as db:
+        with self._connect(reading=True) as db:
             history.write_csv(db, priorities, path)
 
     def copy_to(self, path: Path) -> None:

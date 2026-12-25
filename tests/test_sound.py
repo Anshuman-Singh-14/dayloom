@@ -174,3 +174,48 @@ def test_windows_can_tell_a_sound_from_other_files(tmp_path):
 
     assert sound.Player().can_play(tmp_path / "jingle.wav")
     assert not sound.Player().can_play(tmp_path / "fake.mp3")
+
+
+class Stream:
+    def __init__(self, device):
+        self.device, self.on = device, True
+
+    def close(self):
+        self.on = False
+
+
+def test_listening_pauses_for_a_recording_and_follows_the_settings(
+    library, settings, tmp_path, monkeypatch
+):
+    streams = []
+
+    def open_microphone(on_sound, device, block):
+        streams.append(Stream(device))
+        return streams[-1]
+
+    monkeypatch.setattr(sound, "open_microphone", open_microphone)
+    chosen = Sound(settings, tmp_path, Microphone())
+
+    def on():
+        assert sum(stream.on for stream in streams) <= 1
+        return streams[-1].device if streams and streams[-1].on else None
+
+    assert on() is None
+    chosen.listen(print)
+    assert on() == "Laptop mic, Windows WASAPI"
+    chosen.start()
+    assert on() is None
+    chosen.listen(print)  # still recording
+    assert on() is None
+    chosen.stop()
+    assert on() == "Laptop mic, Windows WASAPI"
+
+    settings.save(Settings(microphone="Headset mic"))
+    assert on() == "Headset mic, Windows WASAPI"
+    chosen.devices()
+    assert on() == "Headset mic, Windows WASAPI"
+
+    chosen.listen(None)
+    chosen.devices()
+    settings.save(Settings())
+    assert on() is None
