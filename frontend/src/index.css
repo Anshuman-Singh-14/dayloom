@@ -44,7 +44,13 @@ h1 { flex: 1; margin: 0; font-size: 14px; font-weight: 600; }
 .card label { min-height: 56px; }
 .card label + label { border-top: 1px solid var(--line); }
 .card output { margin-left: auto; color: var(--quiet); font-variant-numeric: tabular-nums; }
-.card [type='range'] { width: 45%; margin: 0; padding: 0; accent-color: var(--accent); }
+/* The slider: a line that is filled up to the knob. --value goes from 0 to 1. */
+.card [type='range'] {
+  --filled: calc(8px + (100% - 16px) * var(--value));
+  appearance: none; width: 45%; height: 16px; margin: 0; padding: 0; border: 0; border-radius: 8px;
+  background: linear-gradient(to right, var(--accent) var(--filled), color-mix(in srgb, var(--text) 20%, transparent) var(--filled)) center / 100% 6px no-repeat;
+}
+.card [type='range']::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; background: var(--accent); border-radius: 50%; }
 .card .gemini { padding: 6px 0 16px; }
 .card .connected { padding: 14px 0; margin: 0; }
 /* The switch: a round knob that slides along a pill. */
@@ -129,7 +135,11 @@ li {
 .title { flex: 1; min-width: 0; padding: 2px 0; overflow-wrap: anywhere; }
 button.title { color: inherit; background: none; font-weight: 400; text-align: left; }
 button.title:hover { text-decoration: underline; }
-li > input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+/* The tick box. Its tick is two sides of a turned rectangle. */
+li > input { appearance: none; flex: none; display: grid; place-items: center; width: 18px; height: 18px; margin: 0; padding: 0; background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1.5px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 5px; }
+li > input:hover { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+li > input:checked { background: var(--accent); border-color: transparent; }
+li > input:checked::before { content: ''; width: 5px; height: 9px; margin-top: -2px; border: solid var(--on-accent); border-width: 0 2px 2px 0; rotate: 45deg; }
 .done .title { color: var(--quiet); text-decoration: line-through; }
 .delete { flex: none; display: flex; padding: 8px; color: var(--quiet); background: none; }
 .delete:hover { color: var(--error); }

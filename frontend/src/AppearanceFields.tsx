@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Settings } from './api.ts'
 import { Switch } from './Switch.tsx'
 
@@ -24,6 +25,7 @@ export function AppearanceFields({ settings, change }: Props) {
               min={0}
               max={100}
               value={settings[name]}
+              style={{ '--value': settings[name] / 100 } as CSSProperties}
               onChange={(event) => change({ [name]: event.target.valueAsNumber })}
             />
           </label>
