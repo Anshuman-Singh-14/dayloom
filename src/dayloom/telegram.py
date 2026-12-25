@@ -12,7 +12,7 @@ import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime
 from http.client import HTTPException
-from threading import Event, RLock, Thread
+from threading import Event, Lock, RLock, Thread
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -90,6 +90,7 @@ class Telegram:
         self._on_answer = on_answer  # gets the value of a button pressed in the chat
         self._service = service
         self._lock = RLock()  # for changes to the link
+        self._file_lock = Lock()  # so a removed key can't be written back
         self._stop = Event()
         self._problem: str | None = None
         self._link: Link | None = None
@@ -131,8 +132,9 @@ class Telegram:
         self.start()
 
     def disconnect(self) -> None:
-        self._link = None  # this also ends the thread that listens
-        self._key_file.delete()
+        with self._file_lock:
+            self._link = None  # this also ends the thread that listens
+            self._key_file.delete()
 
     def remind(self, reminder: DueReminder) -> None:
         """Send a reminder in the background, so a slow connection doesn't hold up the popup."""
@@ -166,8 +168,9 @@ class Telegram:
                 return
 
     def _save(self, link: Link) -> None:
-        if self._link is link:  # not disconnected meanwhile
-            self._key_file.save(link.model_dump_json())
+        with self._file_lock:
+            if self._link is link:  # not disconnected meanwhile
+                self._key_file.save(link.model_dump_json())
 
     def _sync(self, link: Link) -> None:
         """Make the chat match the tasks, whatever changed them, until it is disconnected."""

@@ -395,6 +395,21 @@ def test_disconnecting_stops_listening(bot, make, server):
     assert make().status().bot is None
 
 
+def test_disconnecting_while_the_link_is_saved(bot, make, monkeypatch):
+    save, disconnecting = bot._key_file.save, Thread(target=bot.disconnect)
+
+    def slow_save(text):
+        if disconnecting.ident is None:  # the bot's own thread may save too
+            disconnecting.start()
+        time.sleep(0.1)  # time enough to delete the file first
+        save(text)
+
+    monkeypatch.setattr(bot._key_file, "save", slow_save)
+    bot._save(bot._link)
+    disconnecting.join()
+    assert make().status().bot is None
+
+
 ID = "91422c12-6308-4e5c-bc57-0c9969dce5d6"
 
 
