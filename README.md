@@ -74,43 +74,43 @@ one to a version tag.
 
 ## Develop
 
-Needs Python 3.12 or newer and git, in a virtual environment. Clone all four repos
-side by side, then run these from the folder that contains them:
+Needs Python 3.12 or newer and git. In the `dayloom` folder, make an environment and install Dayloom.
+This downloads the three modules from their pinned tags:
 
 ```
-python -m pip install -e "./dayloom[dev]"
-python -m pip install -e ./switchboard -e ./pingpost -e ./earshot
-python -m pytest dayloom
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install -e ".[dev,exe]"
+python -m pytest
 ```
 
-The order matters. The first command downloads the pinned modules from GitHub; the
-second replaces them with your local copies. If you reinstall dayloom later, run the
-second command again.
+To work on a module together with Dayloom, use a second environment, so this one keeps the pinned
+versions. Clone the repos side by side, install Dayloom there first, and then the module with
+`pip install -e`.
 
 Build the page once, and again whenever `frontend/` changes. This needs Node.js. It has its own tests:
 
 ```
-cd dayloom/frontend
+cd frontend
 npm install
 npm run build
 npm test
 ```
 
-Then start the app with `python -m dayloom`. Set `DAYLOOM_DATA_DIR` to another folder first, so you
-don't use your real tasks.
+Then go back to the `dayloom` folder and start the app with `python -m dayloom`. Set
+`DAYLOOM_DATA_DIR` to another folder first, so you don't use your real tasks.
 
 To make `dist/Dayloom.exe`, build the page, then:
 
 ```
-python -m pip install "pyinstaller>=6.22,<7"
-python dayloom/build_exe.py
+python build_exe.py
 ```
 
 Then, to make `dist/DayloomSetup.exe` with [Inno Setup](https://jrsoftware.org/isinfo.php):
 
 ```
 winget install JRSoftware.InnoSetup.7 --scope user
-python dayloom/build_installer.py
+python build_installer.py
 ```
 
 ## Licence
