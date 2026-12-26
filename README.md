@@ -1,3 +1,5 @@
+<img src="docs/images/icon.png" width="96" alt="Dayloom's icon: a fleur-de-lis inside a thin ring">
+
 # Dayloom
 
 A personal planner for Windows, with an assistant called Nozick. Type or say

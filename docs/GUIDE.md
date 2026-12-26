@@ -97,6 +97,8 @@ Turn on **Settings > Hands-free**, then say "Hey Nozick, remind me about dbms la
 one go, or pause after the name until **Listening…** appears. When you stop talking, the task is
 added. A popup shows it for 15 seconds, with **Undo**.
 
+![Nozick's popup after adding a task, with the fleur-de-lis and an Undo button](images/nozick.jpg)
+
 - **To correct a task,** say "Nozick, edit" while its popup is showing, and then what should change:
   "at 6 pm", "tomorrow", "call it os lab" or "remind me 1 hour before". The rest stays the same. A
   sentence you begin before the popup goes away still counts.

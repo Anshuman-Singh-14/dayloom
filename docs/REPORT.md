@@ -1,6 +1,6 @@
 # Dayloom project report
 
-This report describes Dayloom 1.0: what it is for, how it is built, how each part works, how it was
+This report describes Dayloom 1.1: what it is for, how it is built, how each part works, how it was
 tested, and what it can't do. To learn how to use it, read the [user guide](GUIDE.md).
 
 1. [Summary](#1-summary)
@@ -343,14 +343,14 @@ doesn't protect against those.
 
 ## 8. Testing
 
-| Part | Automatic tests at 1.0 |
+| Part | Automatic tests at 1.1 |
 |---|---|
-| dayloom | 320 |
+| dayloom | 324 |
 | dayloom's page | 27 |
 | switchboard | 168 |
 | earshot | 27 |
 | pingpost | 11 |
-| **Total** | **553** |
+| **Total** | **557** |
 
 - **GitHub runs the tests** of each repository after every push. Dayloom's run on a clean Windows
   machine, with the modules' published versions.
@@ -388,6 +388,7 @@ their names on PyPI may belong to someone else.
 | 0.10.0 | Telegram |
 | 0.11.0 | "Hey Nozick", other wake words, "Nozick, edit", sync with Telegram |
 | 1.0.0 | Start and end times, timers and alarms, the fixes from the full review, this documentation |
+| 1.1.0 | The fleur-de-lis: a new icon in every size, and a symbol for Nozick |
 
 ## 10. Problems and what they taught
 
@@ -400,6 +401,8 @@ their names on PyPI may belong to someone else.
   thread writing the key back. Saving and removing it now share a lock.
 - **Saving a file isn't one action.** A power cut could leave half a settings file. Writing a new file
   and then swapping it is safe.
+- **Windows picks the icon that fits.** The first icon file stopped at 64 pixels, so large views showed a
+  tiny picture in an empty tile. The file now has seven sizes, and the small ones are a simpler drawing.
 - **Speech is less exact than text.** The model may write "Edith" for "edit" or "knows it" for
   "Nozick". Comparing how similar the words are works better than expecting an exact match.
 
