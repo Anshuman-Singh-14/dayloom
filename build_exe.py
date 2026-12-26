@@ -5,7 +5,7 @@ from pathlib import Path
 import PyInstaller.__main__
 
 from dayloom.api import WEB_FOLDER
-from dayloom.desktop import draw_icon
+from dayloom.icon import save_icon
 
 ROOT = Path(__file__).parent
 BUILD = ROOT / "build"
@@ -14,7 +14,7 @@ if not (WEB_FOLDER / "index.html").exists():
     raise SystemExit('Run "npm run build" in frontend first.')
 
 BUILD.mkdir(exist_ok=True)
-draw_icon().save(BUILD / "dayloom.ico", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+save_icon(BUILD / "dayloom.ico")
 PyInstaller.__main__.run([
     str(ROOT / "src/dayloom/__main__.py"),
     "--name=Dayloom",

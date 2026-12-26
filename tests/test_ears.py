@@ -141,9 +141,11 @@ def test_adds_a_task_that_can_be_undone(listening):
     pc = listening
     pc.sound.on_sound("hey nozick")
     until(lambda: pc.note() and pc.note().title == "Listening…")
+    assert pc.note().nozick == "listening"
 
     pc.sound.on_sound("Remind me about DBMS lab in thirty minutes.")
     until(lambda: pc.note().title == "Added: DBMS lab")
+    assert pc.note().nozick == "speaking"
     [task] = pc.store.list_tasks()
     assert len(task.reminders) == 1
     assert pc.popups._alarm.rung == 0  # no alarm for this

@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pystray
 import webview
-from PIL import Image, ImageDraw
 
 from dayloom import single_copy
 from dayloom.appearance import Appearance
 from dayloom.frame import WindowButtons
+from dayloom.icon import draw_icon
 from dayloom.popups import Popups
 from dayloom.settings import SettingsFile
 
@@ -53,16 +53,6 @@ class TrayWindow:
         self._minimized = value
 
 
-def draw_icon() -> Image.Image:
-    """A sun over a horizon, drawn here so there is no image file to ship."""
-    image = Image.new("RGBA", (64, 64))
-    draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((0, 0, 63, 63), radius=14, fill="#2a1248")
-    draw.pieslice((14, 18, 50, 54), 180, 360, fill="#ff5fa8")
-    draw.rectangle((10, 40, 54, 44), fill="#b26bff")
-    return image
-
-
 def run_window(
     url: str,
     icon_file: Path,
@@ -96,7 +86,7 @@ def run_window(
 
     icon = pystray.Icon(
         "dayloom",
-        draw_icon(),
+        draw_icon(small=True),
         "Dayloom",
         menu=pystray.Menu(
             pystray.MenuItem("Open", lambda: window.show(), default=True),  # also a left click

@@ -172,7 +172,14 @@ export function addAlarm(file: File): Promise<string> {
   return request(`/api/alarms?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file })
 }
 
-export type Popup = { id: string; title: string; body: string; buttons: { label: string; value: string }[]; priority: string | null }
+export type Popup = {
+  id: string
+  title: string
+  body: string
+  buttons: { label: string; value: string }[]
+  priority: string | null
+  nozick: 'listening' | 'speaking' | null // set when it's from the assistant, and not a reminder
+}
 
 export function getPopups(): Promise<Popup[]> {
   return request('/api/popups')

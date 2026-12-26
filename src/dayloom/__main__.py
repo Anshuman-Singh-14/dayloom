@@ -8,9 +8,10 @@ from pathlib import Path
 from dayloom import popups, single_copy, startup
 from dayloom.api import WEB_FOLDER, create_app
 from dayloom.backup import Backups
-from dayloom.desktop import draw_icon, run_window
+from dayloom.desktop import run_window
 from dayloom.ears import Ears
 from dayloom.gemini import Gemini
+from dayloom.icon import save_icon
 from dayloom.models import DueReminder
 from dayloom.popup_window import PopupWindow
 from dayloom.reminders import ReminderChecker
@@ -58,7 +59,7 @@ def main() -> None:
         sys.stdout = sys.stderr = (folder / "dayloom.log").open("w", encoding="utf8", buffering=1)
 
     icon_file = folder / "dayloom.ico"  # the window only takes the icon as a file
-    draw_icon().save(icon_file)
+    save_icon(icon_file)
     with only_copy:
         store = Store(folder / "dayloom.db")
         settings = SettingsFile(folder / "settings.json")

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { answerPopup, getPopups, getSettings, type Popup as Shown, type Priority } from './api.ts'
+import { Lily } from './Lily.tsx'
 import { Priorities, PriorityMark } from './Priority.tsx'
 import { show } from './useSettings.ts'
 
@@ -34,7 +35,8 @@ export function Popup() {
       <div className="popups">
         {/* The newest is on top. The window grows upwards, so the others stay where they were. */}
         {[...popups].reverse().map((popup) => (
-          <section key={popup.id} aria-live="assertive">
+          <section key={popup.id} className={popup.nozick ? 'nozick' : undefined} aria-live="assertive">
+            {popup.nozick && <Lily look={popup.nozick} />}
             <button className="quiet-button dismiss" aria-label="Dismiss" title="Dismiss" onClick={() => answer(popup, null)}>
               ×
             </button>

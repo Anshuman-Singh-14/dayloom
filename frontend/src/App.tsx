@@ -4,6 +4,7 @@ import { Calendar } from './Calendar.tsx'
 import { UsualReminder } from './EditTask.tsx'
 import { formatDue } from './formatDue.ts'
 import { HistoryPage } from './HistoryPage.tsx'
+import { Lily } from './Lily.tsx'
 import { Priorities } from './Priority.tsx'
 import { SettingsPage } from './SettingsPage.tsx'
 import { Setup } from './Setup.tsx'
@@ -169,7 +170,12 @@ export default function App() {
           )}
           {view === 'list' ? (
             <>
-              {planned?.length === 0 && <p className="empty">Nothing planned yet.</p>}
+              {planned?.length === 0 && (
+                <p className="empty">
+                  <Lily />
+                  Nothing planned yet.
+                </p>
+              )}
               <ul>{planned?.map(row)}</ul>
               {finished.length > 0 && (
                 <details>

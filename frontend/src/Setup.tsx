@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Settings } from './api.ts'
 import { AppearanceFields } from './AppearanceFields.tsx'
 import { GeminiKey } from './GeminiKey.tsx'
+import { Lily } from './Lily.tsx'
 import { PriorityFields } from './PriorityFields.tsx'
 import { ReminderFields } from './ReminderFields.tsx'
 import { SuggestionFields } from './SuggestionFields.tsx'
@@ -72,6 +73,7 @@ export function Setup({ settings, change, error }: Props) {
 
   return (
     <section className="setup" aria-label="Set up Dayloom">
+      {step === 0 && <Lily look="sun" className="welcome" />}
       <small>
         Step {step + 1} of {steps.length}
       </small>

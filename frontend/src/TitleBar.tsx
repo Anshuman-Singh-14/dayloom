@@ -1,3 +1,5 @@
+import { Lily } from './Lily.tsx'
+
 // pywebview adds this. The methods are WindowButtons in frame.py.
 type WindowButtons = Record<'minimize' | 'toggle_maximize' | 'close', () => Promise<void>>
 type WindowMethods = WindowButtons & { choose_folder: () => Promise<string | null> }
@@ -19,11 +21,7 @@ type Props = { onHistory?: () => void; onSettings?: () => void }
 export function TitleBar({ onHistory, onSettings }: Props) {
   return (
     <header>
-      <svg className="logo" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="#2a1248" />
-        <path d="M14 37a18 18 0 0 1 36 0z" fill="#ff5fa8" />
-        <path d="M10 40h44v5H10z" fill="#b26bff" />
-      </svg>
+      <Lily look="logo" className="logo" />
       <h1>Dayloom</h1>
       {onHistory && (
         <button className="quiet-button" onClick={onHistory}>

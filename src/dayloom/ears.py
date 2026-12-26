@@ -162,7 +162,8 @@ class Ears:
     def _on_wake(self) -> None:
         self._sentence, self._editing = None, self._open_offer()
         self._voice.prepare()
-        self._note("Listening…", "Say your task", seconds=60)  # it's replaced before that
+        # It's replaced long before the minute is over.
+        self._note("Listening…", "Say your task", seconds=60, listening=True)
 
     def _on_command(self, sound: np.ndarray | None) -> None:
         if sound is None:
@@ -249,5 +250,6 @@ class Ears:
         body: str,
         buttons: list[pingpost.Button] | None = None,
         seconds: float = NOTE_SECONDS,
+        listening: bool = False,
     ) -> UUID:
-        return self._popups.note(title, body, buttons or [], seconds)
+        return self._popups.note(title, body, buttons or [], seconds, listening)

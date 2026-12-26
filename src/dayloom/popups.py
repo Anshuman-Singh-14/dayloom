@@ -5,7 +5,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from threading import Lock, Thread, Timer
-from typing import Protocol
+from typing import Literal, Protocol
 from uuid import UUID, uuid4
 
 import pingpost
@@ -33,6 +33,7 @@ class Popup(BaseModel):
     body: str
     buttons: list[pingpost.Button]
     priority: str | None = None
+    nozick: Literal["listening", "speaking"] | None = None  # set when it's from the assistant
 
 
 class Alarm(Protocol):
@@ -87,10 +88,16 @@ class Popups:
         return ([self._note] if self._note else []) + self._showing
 
     def note(
-        self, title: str, body: str, buttons: list[pingpost.Button], seconds: float
+        self,
+        title: str,
+        body: str,
+        buttons: list[pingpost.Button],
+        seconds: float,
+        listening: bool = False,
     ) -> UUID:
-        """Show a silent message for a while, instead of any earlier one. Returns its id."""
-        note = Popup(id=uuid4(), title=title, body=body, buttons=buttons)
+        """Show a silent message from Nozick for a while, instead of any earlier one. Returns its id."""
+        nozick = "listening" if listening else "speaking"
+        note = Popup(id=uuid4(), title=title, body=body, buttons=buttons, nozick=nozick)
         with self._lock:
             self._note = note
             self._fit_window()
