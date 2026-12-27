@@ -10,6 +10,7 @@ from dayloom.spoken import with_digits
         ("Check the oven in twenty five minutes", "Check the oven in 25 minutes"),
         ("Gym at seven thirty tomorrow", "Gym at 7:30 tomorrow"),
         ("Lab at eleven fifteen, remind me ten minutes before", "Lab at 11:15, remind me 10 minutes before"),
+        ("Meet at six thirty but remind me five minutes prior", "Meet at 6:30 but remind me 5 minutes prior"),
         ("three o'clock call", "3 o'clock call"),
         ("Study from nine to five", "Study from 9 to 5"),
         ("Call mom at seven", "Call mom at 7"),

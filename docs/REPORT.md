@@ -346,13 +346,13 @@ doesn't protect against those.
 
 | Part | Automatic tests |
 |---|---|
-| dayloom | 321 |
+| dayloom | 323 |
 | dayloom's page | 27 |
-| switchboard | 168 |
-| earshot | 27 |
+| switchboard | 182 |
+| earshot | 28 |
 | pingpost | 11 |
 | frostpane | 22 |
-| **Total** | **576** |
+| **Total** | **593** |
 
 - **GitHub runs the tests** of each repository after every push. Dayloom's run on a clean Windows
   machine, with the modules' published versions.
@@ -391,12 +391,17 @@ their names on PyPI may belong to someone else.
 | 0.11.0 | "Hey Nozick", other wake words, "Nozick, edit", sync with Telegram |
 | 1.0.0 | Start and end times, timers and alarms, the fixes from the full review, this documentation |
 | 1.1.0 | The fleur-de-lis: a new icon in every size, and a symbol for Nozick |
+| 1.2.0 | A wake word without blind spots, a reminder time for one event, the glass as its own module |
 
 ## 10. Problems and what they taught
 
 - **Silent mistakes are worse than errors.** "Gym mon wed fri" once became a task on Friday only, with
   no warning. It now repeats on all three days, and the app asks if that is right. When the rules can't
   be certain, saying so matters more than being right most of the time.
+- **Test at every moment, not only once.** The wake word was sometimes missed, and it looked like the
+  tray's fault. The model restarts its clock every 1.6 seconds in a silence, and a name said just then
+  was lost. Saying it after silences of every length showed the pattern. Four overlapping listeners
+  fixed it.
 - **A small case can break the next day.** A habit added shortly before it was due kept wrong reminders
   on all later days. Late reminders are now saved with their real distance and only marked as fired.
 - **Two threads can undo each other's work.** Disconnecting Telegram could be followed by another

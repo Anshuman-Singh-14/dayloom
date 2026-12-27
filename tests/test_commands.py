@@ -52,6 +52,14 @@ def test_goal_sentence_from_typing_to_popup(store, sent):
     assert [(m.title, m.body) for m in sent] == [("dbms lab", "Due Thu 08 Jan, 04:00 PM")]
 
 
+def test_one_event_can_have_its_own_reminder(store):
+    text = "set a reminder for a meeting at 6 30 pm today but remind me 5 mins prior"
+    task = type_in(text, store, Settings(usual_reminder_min=0)).task
+
+    assert (task.title, task.due_at) == ("meeting", NOW.replace(hour=18, minute=30))
+    assert [reminder.fire_at for reminder in task.reminders] == [NOW.replace(hour=18, minute=25)]
+
+
 def test_missed_reminder_says_so(store, sent):
     type_in("dbms lab tomorrow 4 pm, remind me 30 min before", store)
 

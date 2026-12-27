@@ -23,7 +23,7 @@ CLOCK = re.compile(
     rf"\b(at |by |from |to |until |till |past |between )?({_number}|\d{{1,2}})(?: ({_number}))?(?=( {_half})?(.*))", re.I
 )
 AFTER_TIME = re.compile(
-    r"\s*(?:$|[.,;!?]|(?:today|tonight|tomorrow|on|in|every|and|with|for|next|this|remind|to)\b)", re.I
+    r"\s*(?:$|[.,;!?]|(?:today|tonight|tomorrow|on|in|every|and|but|with|for|next|this|remind|to)\b)", re.I
 )
 
 

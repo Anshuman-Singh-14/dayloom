@@ -42,7 +42,7 @@ free time, and [Gemini](#gemini-optional). You can leave them at any point and c
 | A day | `today`, `friday`, `next monday`, `25 dec`, `5-1-2027`, `in 3 days` |
 | A time | `4 pm`, `16:30`, `noon`, `half past 7`, `in 20 minutes` |
 | A start and an end | `2 to 4 pm`, `from 9:30 to 11 am`, `for 2 hours` |
-| A reminder | `remind me 30 min before`, `don't remind me` |
+| A reminder | `remind me 30 min before`, `but remind me 5 min prior`, `meeting at 6:30 pm, remind me at 6:25`, `don't remind me` |
 | A timer or alarm | `set a timer for 10 minutes`, `set an alarm for 6 am` |
 | A repeat | `every monday`, `mon wed fri`, `daily`, `on weekdays` |
 | A priority | `high priority` |
