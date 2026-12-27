@@ -39,13 +39,13 @@ reminded about on time. These rules shaped everything after it:
 | No reminder fires twice | Finding and marking it happen in one database command |
 | The user must be able to trust the result | Each result has a confidence, and the app says when it guessed |
 | Private by default | No account. Nothing is sent unless the user connects a service |
-| Parts can be reused | Three modules that know nothing about Dayloom |
+| Parts can be reused | Four modules that know nothing about Dayloom |
 | Mistakes can be undone | Undo, a permanent history, and daily backups |
 
 ## 3. Architecture
 
-Dayloom is four Python packages, each in its own repository. The three modules never import Dayloom or
-each other. They only share simple, typed messages.
+Dayloom is five Python packages, each in its own repository. The four modules never import Dayloom or
+each other. Three of them share simple, typed messages. The fourth, frostpane, draws the glass window.
 
 ```mermaid
 flowchart LR
@@ -53,6 +53,7 @@ flowchart LR
     User -->|speaks| Earshot[earshot<br>speech to text]
     Phone[Telegram chat] <-->|messages| App
     Page <-->|HTTP on this PC| App[dayloom<br>FastAPI app]
+    Frostpane[frostpane<br>glass window] --- Page
     Earshot -->|Utterance| App
     App -->|sentence and time| Switchboard[switchboard<br>text to action]
     Switchboard -->|ActionResult| App
@@ -339,18 +340,19 @@ doesn't protect against those.
 | Telegram | WhatsApp | WhatsApp needs a second phone number and an online server |
 | PC and Telegram kept the same | An Android app or an online database | No server or account to run |
 | Suggested times need approval | Planning automatically | The user stays in control |
-| Three separate modules | One large program | Each has one job, can be tested alone, and can be used elsewhere |
+| Four separate modules | One large program | Each has one job, can be tested alone, and can be used elsewhere |
 
 ## 8. Testing
 
-| Part | Automatic tests at 1.1 |
+| Part | Automatic tests |
 |---|---|
-| dayloom | 324 |
+| dayloom | 321 |
 | dayloom's page | 27 |
 | switchboard | 168 |
 | earshot | 27 |
 | pingpost | 11 |
-| **Total** | **557** |
+| frostpane | 22 |
+| **Total** | **576** |
 
 - **GitHub runs the tests** of each repository after every push. Dayloom's run on a clean Windows
   machine, with the modules' published versions.

@@ -56,9 +56,10 @@ Next, read the [user guide](docs/GUIDE.md).
 | [earshot](https://github.com/Anshuman-Singh-14/earshot) | Records speech and turns it into text | `Utterance` |
 | [switchboard](https://github.com/Anshuman-Singh-14/switchboard) | Turns text into an action | `ActionResult` |
 | [pingpost](https://github.com/Anshuman-Singh-14/pingpost) | Sends notifications | `Message` |
+| [frostpane](https://github.com/Anshuman-Singh-14/frostpane) | Draws the glass window | None |
 | dayloom | The app that joins them | |
 
-The three modules never import dayloom or each other, so each can be used alone. Dayloom pins each
+The four modules never import dayloom or each other, so each can be used alone. Dayloom pins each
 one to a version tag.
 
 | Document | What is in it |
@@ -77,7 +78,7 @@ one to a version tag.
 ## Develop
 
 Needs Python 3.12 or newer and git. In the `dayloom` folder, make an environment and install Dayloom.
-This downloads the three modules from their pinned tags:
+This downloads the four modules from their pinned tags:
 
 ```
 python -m venv .venv

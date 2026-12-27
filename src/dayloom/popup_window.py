@@ -5,16 +5,14 @@ behind it is cut to the same shape.
 """
 
 import ctypes
-import logging
 from ctypes import wintypes
 from threading import Event, Lock
 
 import webview
+from frostpane import Glass
+from frostpane.dwm import CAPTION_COLOR, NO_COLOR, set_attribute
 
-from dayloom import glass
 from dayloom.settings import Settings, SettingsFile
-
-log = logging.getLogger(__name__)
 
 # For one popup, before screen scaling. The same as in ".popups" in frontend/src/index.css.
 WIDTH, HEIGHT, RADIUS = 480, 204, 40
@@ -22,6 +20,7 @@ MOST, MARGIN = 3, 16  # how many are visible at once, and the space beside them
 STARTING_SECONDS = 30
 LOADING_SECONDS = 5
 
+CORNERS, SQUARE = 33, 1  # DWMWA_WINDOW_CORNER_PREFERENCE and DWMWCP_DONOTROUND
 GWL_EXSTYLE = -20
 # Not in the taskbar or Alt+Tab, and never takes the keyboard from the app in use.
 WS_EX_TOOLWINDOW, WS_EX_NOACTIVATE = 0x80, 0x08000000
@@ -34,7 +33,7 @@ user32 = ctypes.WinDLL("user32")
 class PopupWindow:
     def __init__(self, settings: SettingsFile) -> None:
         self._settings = settings
-        self._blur_layer: glass.BlurLayer | None = None
+        self._glass: Glass | None = None
         self._main: webview.Window | None = None
         self._window: webview.Window | None = None
         self._url = ""
@@ -67,7 +66,7 @@ class PopupWindow:
         with self._lock:
             if self._window:
                 self._window.destroy()
-                self._window = self._blur_layer = None
+                self._window = self._glass = None
 
     def change(self, settings: Settings) -> None:
         """Follow the blur slider while a popup is open."""
@@ -95,11 +94,9 @@ class PopupWindow:
         user32.SetWindowLongW(
             wintypes.HWND(hwnd), GWL_EXSTYLE, style | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE
         )
-        glass.set_attribute(hwnd, glass.CORNERS, glass.SQUARE)  # Windows' own rounding is too small
-        # Windows would paint these behind the whole window, so they would fill the corners.
-        glass.set_attribute(hwnd, glass.BORDER_COLOR, glass.NO_COLOR)
-        glass.set_attribute(hwnd, glass.CAPTION_COLOR, glass.NO_COLOR)
-        glass.set_attribute(hwnd, glass.BACKDROP, glass.SOLID)  # none of Windows' own materials
+        set_attribute(hwnd, CORNERS, SQUARE)  # Windows' own rounding is too small
+        # Windows would paint this behind the whole window, so it would fill the corners.
+        set_attribute(hwnd, CAPTION_COLOR, NO_COLOR)
         return window
 
     def _on_its_thread(self, action) -> None:
@@ -117,20 +114,15 @@ class PopupWindow:
         from System.Drawing import Color
 
         form, chosen = self._window.native, self._settings.current
-        hwnd = form.Handle.ToInt64()
-        glass.set_clear(hwnd, True)
+        blur = chosen.blur if chosen.translucent else 0  # its corners are always see-through
+        if self._glass is None:
+            self._glass = Glass(form.Handle.ToInt64(), blur)
+        else:
+            self._glass.change(blur)
+        size, radius = form.ClientSize, round(RADIUS * self._scale())
+        self._glass.round_corners(radius, size.Width, size.Height)
         form.BackColor = Color.Black  # Windows treats black here as see-through
         form.webview.DefaultBackgroundColor = Color.Transparent
-        try:
-            blur = chosen.blur if chosen.translucent else 0
-            if self._blur_layer is None and blur > 0:
-                self._blur_layer = glass.BlurLayer(hwnd)
-            if self._blur_layer:
-                self._blur_layer.set_strength(blur)
-                size, radius = form.ClientSize, round(RADIUS * self._scale())
-                self._blur_layer.round_corners(radius, size.Width, size.Height)
-        except Exception:  # the glass just stays clear
-            log.exception("Could not blur what is behind the popup")
 
     def _scale(self) -> float:
         return user32.GetDpiForWindow(wintypes.HWND(self._window.native.Handle.ToInt64())) / 96
