@@ -53,6 +53,9 @@ Dates are day first. Monthly repeats, "every other day" and "every 8 hours" aren
 
 Settings has these choices:
 
+- **Check for updates every week** asks GitHub for the newest version number when Dayloom starts. If
+  there is a newer one, a popup offers **Download**, which opens its page in your browser. Nothing is
+  installed by itself, and nothing about you or your tasks is sent.
 - **Start with Windows** opens Dayloom hidden in the tray when you sign in, so reminders work
   without opening it yourself. If you turn Dayloom off under Startup apps in Task Manager,
   that wins over this switch.

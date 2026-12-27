@@ -36,6 +36,12 @@ export function SettingsPage({ settings, change, error, onBack }: Props) {
               on={fields.settings.start_with_windows}
               onChange={(start_with_windows) => change({ start_with_windows })}
             />
+            <Switch
+              label="Check for updates every week"
+              on={fields.settings.check_updates}
+              onChange={(check_updates) => change({ check_updates })}
+            />
+            <p className="hint">Asks GitHub for the newest version number. You decide when to download it.</p>
           </section>
 
           <h3>Appearance</h3>

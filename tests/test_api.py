@@ -149,7 +149,8 @@ def test_settings_can_be_read_and_changed(client):
     sound = {"microphone": "Headset mic", "speaker": "Headset", "alarm": "", "usual_reminder_min": 5}
     own = {"id": "1", "name": "Urgent", "color": "#ff0000", "alarm": None}
     levels = {"keep_popups": True, "priorities_on": False, "priorities": [own]}
-    new = looks | levels | sound | hours | {"start_with_windows": False, "setup_done": True}
+    switches = {"start_with_windows": False, "check_updates": True, "setup_done": True}
+    new = looks | levels | sound | hours | switches
     new |= {"backups_on": False, "hands_free": True, "telegram_reminders": False, "backup_folder": "D:\\"}
 
     assert client.put("/api/settings", json=new).status_code == 200

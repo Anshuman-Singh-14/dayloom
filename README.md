@@ -45,9 +45,11 @@ Next, read the [user guide](docs/GUIDE.md).
 
 - Tasks, settings and backups are files on your PC. Recordings are never saved.
 - The microphone is off, except while you record a task or if you turn on Hands-free.
-- Nothing is sent anywhere unless you connect [Telegram](docs/GUIDE.md#telegram-optional) or
+- Nothing about you is sent anywhere unless you connect [Telegram](docs/GUIDE.md#telegram-optional) or
   [Gemini](docs/GUIDE.md#gemini-optional). The only other download is the speech model, after you ask
   for it.
+- Once a week, when it starts, Dayloom asks GitHub for its newest version number. You can turn that off
+  in Settings.
 
 ## How it fits together
 

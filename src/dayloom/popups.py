@@ -2,6 +2,7 @@
 
 import logging
 import time
+import webbrowser
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from threading import Lock, Thread, Timer
@@ -17,6 +18,8 @@ from dayloom.store import Store, TaskNotFound
 from dayloom.timezone import LOCAL
 
 SNOOZE_MIN = 10
+DOWNLOAD = "download"  # the button about a new version
+RELEASES = "https://github.com/Anshuman-Singh-14/dayloom/releases/latest"
 SHORTEST_SECONDS = 3  # a popup stays this long even if its sound is shorter
 log = logging.getLogger(__name__)
 
@@ -226,6 +229,8 @@ def handle_click(value: str, store: Store, now: datetime) -> bool:
 
 def set_up(store: Store, alarm: Alarm, window: PopupWindow, settings: SettingsFile) -> Popups:
     def on_click(value: str) -> None:
+        if value == DOWNLOAD:
+            webbrowser.open(RELEASES)
         handle_click(value, store, datetime.now(UTC))
 
     popups = Popups(alarm, window, settings, on_click)

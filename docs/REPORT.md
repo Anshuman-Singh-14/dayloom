@@ -320,10 +320,12 @@ Everything is in `%LOCALAPPDATA%\Dayloom`:
 | A download is damaged or replaced | The speech model's files are checked with SHA-256 |
 | A crash while saving | Settings and keys are written to a new file, which then replaces the old one |
 
-What leaves the PC, and only if the user connects the service:
+What leaves the PC:
 
-- **Telegram:** the open tasks, reminders and replies. Telegram can read messages with bots.
-- **Gemini:** only sentences the rules aren't sure about, with the current date and time. On the free
+- **GitHub:** once a week, a request for the newest version number, with nothing about the user in it.
+  A switch in Settings turns it off.
+- **Telegram,** if connected: the open tasks, reminders and replies. Telegram can read messages with bots.
+- **Gemini,** if connected: only sentences the rules aren't sure about, with the current date and time. On the free
   plan, Google may use them to improve its products.
 
 Programs that run under the same Windows account can use the local API and read the database. Dayloom
@@ -346,13 +348,13 @@ doesn't protect against those.
 
 | Part | Automatic tests |
 |---|---|
-| dayloom | 323 |
+| dayloom | 331 |
 | dayloom's page | 27 |
 | switchboard | 182 |
 | earshot | 28 |
 | pingpost | 11 |
 | frostpane | 22 |
-| **Total** | **593** |
+| **Total** | **601** |
 
 - **GitHub runs the tests** of each repository after every push. Dayloom's run on a clean Windows
   machine, with the modules' published versions.
@@ -391,7 +393,7 @@ their names on PyPI may belong to someone else.
 | 0.11.0 | "Hey Nozick", other wake words, "Nozick, edit", sync with Telegram |
 | 1.0.0 | Start and end times, timers and alarms, the fixes from the full review, this documentation |
 | 1.1.0 | The fleur-de-lis: a new icon in every size, and a symbol for Nozick |
-| 1.2.0 | A wake word without blind spots, a reminder time for one event, the glass as its own module |
+| 1.2.0 | A wake word without blind spots, a reminder time for one event, a weekly look for updates, the glass as its own module |
 
 ## 10. Problems and what they taught
 

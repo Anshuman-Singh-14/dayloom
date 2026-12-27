@@ -46,6 +46,7 @@ export type Priority = {
 // blur, transparency and tint go from 0 to 100, and hours from 0 to 24.
 export type Settings = {
   start_with_windows: boolean
+  check_updates: boolean // once a week, when Dayloom starts
   translucent: boolean
   blur: number
   transparency: number

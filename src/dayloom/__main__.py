@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from dayloom import popups, single_copy, startup
+from dayloom import popups, single_copy, startup, updates
 from dayloom.api import WEB_FOLDER, create_app
 from dayloom.backup import Backups
 from dayloom.desktop import run_window
@@ -90,6 +90,7 @@ def main() -> None:
         )
         try:
             with running(app) as url:
+                updates.start(folder / "update_check.txt", settings, reminders)
                 run_window(url, icon_file, settings, reminders, hidden)
         except CannotStart as problem:
             stop(str(problem))

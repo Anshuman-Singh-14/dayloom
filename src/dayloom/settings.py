@@ -26,6 +26,7 @@ PRIORITIES = [
 
 class Settings(BaseModel):
     start_with_windows: bool = False
+    check_updates: bool = True  # ask GitHub for a newer version, once a week
     translucent: bool = False
     # Percentages, used only while translucent.
     blur: int = Field(default=100, ge=0, le=100)
