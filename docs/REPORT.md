@@ -394,6 +394,7 @@ their names on PyPI may belong to someone else.
 | 1.0.0 | Start and end times, timers and alarms, the fixes from the full review, this documentation |
 | 1.1.0 | The fleur-de-lis: a new icon in every size, and a symbol for Nozick |
 | 1.2.0 | A wake word without blind spots, a reminder time for one event, a weekly look for updates, the glass as its own module |
+| 1.2.1 | It no longer wakes up at "hear the music" after learning "hey music", and one misheard word can't become the name |
 
 ## 10. Problems and what they taught
 

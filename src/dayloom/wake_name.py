@@ -60,7 +60,7 @@ class WakeName:
         return len(self._recordings)
 
     def spellings(self) -> list[str]:
-        return list(dict.fromkeys(self.known.spellings + self.known.personal))
+        return _without_cut_short(self.known.spellings + self.known.personal)
 
     def forget_recordings(self) -> None:
         self._recordings = []
@@ -85,6 +85,8 @@ class WakeName:
         if not name.strip():
             texts = Counter(write_down(sound).strip(" .,!?") for sound in recordings)
             name = texts.most_common(1)[0][0] if texts else ""
+            if len(name.split()) == 1:  # one word is probably misheard, and is said too often
+                raise NameProblem(ONE_WORD.format(name))
         name = _tidy(name)
         with ThreadPoolExecutor() as pool:  # both take a while
             learning = pool.submit(earshot.learn, recordings, len(name.split()), _ordinary())
@@ -99,7 +101,7 @@ class WakeName:
         if not personal and not general:
             raise NameProblem(TOO_SHORT)
         known = Known(name=name, spellings=general, personal=personal)
-        wake_word = earshot.WakeWord(known.spellings + known.personal)
+        wake_word = earshot.WakeWord(_without_cut_short(known.spellings + known.personal))
         recognised = sum(wake_word.is_in(sound) for sound in recordings)
         if not recognised:
             raise NameProblem(UNCLEAR)
@@ -123,6 +125,15 @@ class WakeName:
 
 UNCLEAR = "I couldn't make out the name. Record it again, closer to the microphone."
 TOO_SHORT = "That name is too short or too common. Try two words, like “Hey Max”."
+ONE_WORD = "I only heard “{}”. Choose Change again, type the name, and then record it."
+
+
+def _without_cut_short(spellings: list[str]) -> list[str]:
+    """Leaves out "he music" if there is "hey music". "Can you hear the music" has the short one in
+    it, and woke Dayloom up in every voice that was tried. The long one is enough."""
+    spellings = list(dict.fromkeys(spellings))
+    short = {"▁HE ▁" + s.removeprefix("▁HE Y ▁") for s in spellings if s.startswith("▁HE Y ▁")}
+    return [spelling for spelling in spellings if spelling not in short]
 
 
 def _is_like(spelling: str, others: list[str]) -> bool:

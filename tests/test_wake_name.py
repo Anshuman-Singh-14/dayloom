@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from dayloom import computer_voice, wake_name
-from dayloom.wake_name import NAME, SPELLINGS, NameProblem, WakeName, _is_like
+from dayloom.wake_name import NAME, SPELLINGS, Known, NameProblem, WakeName, _is_like
 
 LOUD = np.full(16_000, 0.3, dtype="float32")
 
@@ -79,6 +79,25 @@ def test_a_recorded_name_is_written_down(name):
     name.learn_voice("", write_down=lambda sound: next(heard))
     assert name.known.name == "Hey Max"
     assert name.spellings() == ["▁HE Y ▁Max", "▁HE Y X"]
+
+
+def test_one_misheard_word_does_not_become_the_name(name):
+    record(name)
+    with pytest.raises(NameProblem, match="only heard “Music”"):
+        name.learn_voice("", write_down=lambda sound: "Music.")
+    assert name.known.name == NAME
+
+
+def test_a_name_that_was_cut_short_is_not_listened_for(tmp_path):
+    """"Can you hear the music" has "he music" in it. This also repairs what was learned before."""
+    known = Known(name="music", spellings=[], personal=["▁HE Y ▁MU S IC", "▁HE ▁MU S IC"])
+    (tmp_path / "wake_word.json").write_text(known.model_dump_json(), encoding="utf-8")
+    assert WakeName(tmp_path / "wake_word.json").spellings() == ["▁HE Y ▁MU S IC"]
+
+
+def test_a_short_one_stays_if_it_is_all_there_is(name):
+    name.known = Known(spellings=["▁HE Y ▁MA X"], personal=["▁HE ▁MU S IC"])
+    assert name.spellings() == ["▁HE Y ▁MA X", "▁HE ▁MU S IC"]
 
 
 def test_recordings_are_enough_for_a_short_name(name):

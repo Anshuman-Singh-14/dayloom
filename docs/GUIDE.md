@@ -115,7 +115,8 @@ added. A popup shows it for 15 seconds, with **Undo**.
   nothing is saved. If you use Gemini, it may get the text of a sentence, as when you type it.
 - It needs the same speech model as the microphone button, and takes about 6% of one processor core.
 - It listens for 5 seconds after the name, and stops after a pause of 1.3 seconds.
-- It can mishear, or wake up by mistake, for example because of a video.
+- It can mishear, or wake up by mistake, for example because of a video. If that happens often, look at
+  the name under **Settings > Hands-free**. An ordinary word like "music" is a bad one.
 
 ## Habits
 
