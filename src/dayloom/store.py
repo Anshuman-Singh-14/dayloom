@@ -246,6 +246,16 @@ class Store:
                 return task
         raise TaskNotFound
 
+    def last_added(self) -> Task | None:
+        """The open task the user added last. A habit that came back by itself doesn't count."""
+        with self._connect(reading=True) as db:
+            found = db.execute(
+                "SELECT task_id FROM history JOIN tasks ON tasks.id = task_id"
+                " WHERE action = 'added' AND deleted_at IS NULL AND done_at IS NULL"
+                " ORDER BY at DESC LIMIT 1"
+            ).fetchone()
+        return self._get(found["task_id"]) if found else None
+
     def list_tasks(self) -> list[Task]:
         """Soonest first, tasks without a date last."""
         with self._connect(reading=True) as db:

@@ -217,10 +217,14 @@ def handle_click(value: str, store: Store, now: datetime) -> bool:
     action, _, id = value.partition(":")
     if action == "snooze":
         return store.snooze(UUID(id), now + timedelta(minutes=SNOOZE_MIN), now)
-    if action in ("done", "undo"):  # undo takes back a task that was just added
-        change = TaskChange(done=True) if action == "done" else TaskChange(deleted=True)
+    changes = {
+        "done": TaskChange(done=True),
+        "undo": TaskChange(deleted=True),  # takes back a task that was just added
+        "restore": TaskChange(deleted=False),
+    }
+    if action in changes:
         try:
-            store.change_task(UUID(id), change, now)
+            store.change_task(UUID(id), changes[action], now)
             return True
         except TaskNotFound:
             pass

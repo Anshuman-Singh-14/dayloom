@@ -1,6 +1,7 @@
 """Hands-free tasks: say "Hey Nozick" and then the task. Off until the user turns it on.
 
-While the popup about the new task is showing, "Nozick, edit" and then a change corrects it.
+While the popup about the new task is showing, "Nozick, edit" and then a change corrects it, and
+"Nozick, remove it" removes it. "Hey Nozick, remove the last task" works at any time.
 """
 
 import logging
@@ -17,8 +18,9 @@ import pingpost
 from pydantic import BaseModel
 
 from dayloom.commands import CommandProblem, CommandResult, describe, run_command
-from dayloom.edits import after_edit, edit
+from dayloom.edits import after_edit, edit, wants_removal
 from dayloom.gemini import Gemini
+from dayloom.models import TaskChange
 from dayloom.popups import Popups
 from dayloom.settings import Settings, SettingsFile
 from dayloom.sound import Sound
@@ -172,9 +174,12 @@ class Ears:
         self._note("Writing it down…", "", seconds=60)
         try:
             text = self._voice.transcribe(sound)
-            change = after_edit(text, self._name.known.name) if self._editing else None
+            name = self._name.known.name
+            change = after_edit(text, name, awake=True) if self._editing else None
             if not text:
                 self._note("I didn't catch that", "Try again a little closer to the microphone.")
+            elif wants_removal(text, name, awake=True):
+                self._remove(self._editing)
             elif change is None:
                 self._add(text)
             else:
@@ -197,10 +202,13 @@ class Ears:
         sentence, self._sentence = self._sentence.sound, None
         try:
             text = self._voice.transcribe(sentence)
-            change = after_edit(text, self._name.known.name)
-            if change is None and self._editing.asked:
+            name, asked = self._name.known.name, self._editing.asked
+            change = after_edit(text, name)
+            if change is None and asked:
                 change = text
-            if text and change is not None:
+            if wants_removal(text, name, awake=asked):
+                self._remove(self._editing)
+            elif text and change is not None:
                 self._edit(self._editing.task_id, change)
         except Exception:
             log.exception("Could not change a task")
@@ -233,10 +241,23 @@ class Ears:
             return
         self._show(result, "Changed", "Delete")
 
+    def _remove(self, offer: Offer | None) -> None:
+        """Remove the task in the popup. Without one, the task that was added last."""
+        tasks = self._store.list_tasks()
+        task = next((t for t in tasks if offer and t.id == offer.task_id), None)
+        if offer is None:
+            task = self._store.last_added()
+        if task is None:
+            self._note("Nothing was removed", "That task isn't on your list any more.")
+            return
+        self._store.change_task(task.id, TaskChange(deleted=True), datetime.now(UTC))
+        undo = pingpost.Button(label="Undo", value=f"restore:{task.id}")
+        self._note(f"Removed: {task.title}", "It's off your list.", [undo], EDIT_SECONDS)
+
     def _show(self, result: CommandResult, what: str, button: str) -> None:
         title, *details = describe(result, what)
         name = self._name.known.name.split()[-1]
-        body = " · ".join([*(details or ["No date"]), f"Say “{name}, edit” to change it"])
+        body = " · ".join([*(details or ["No date"]), f"Say “{name}, edit” or “{name}, remove it”"])
         undo = pingpost.Button(label=button, value=f"undo:{result.task.id}")
         popup_id = self._note(title, body, [undo], EDIT_SECONDS)
         self._offer = Offer(popup_id, result.task.id, asked=False)

@@ -1,4 +1,7 @@
-"""Understands "Nozick, edit at 6 pm": what should change about a task, and what stays the same."""
+"""Understands "Nozick, edit at 6 pm": what should change about a task, and what stays the same.
+
+Also "Nozick, remove the last task".
+"""
 
 import re
 from difflib import SequenceMatcher
@@ -19,6 +22,16 @@ from dayloom.timezone import LOCAL
 
 # The speech model sometimes writes "at it" or "Edith".
 EDIT = re.compile(r"\b(?:edit(?:s|ed|h)?|audit|(?:at|add) it)\b[^\w]*", re.IGNORECASE)
+# Right after the wake word, the beginning of "edit" can be lost.
+CUT_SHORT = re.compile(r"^\W*it\b(?!')\W*", re.IGNORECASE)
+# The whole rest of the sentence, so "remove the old files tomorrow" is still a task.
+REMOVE = re.compile(
+    r"\b(?:remove|delete|cancel|discard)"
+    r"(?:\s+(?:it|that|this|(?:(?:the|that|this|my)\s+)?(?:(?:last|latest|previous)\s+)?"
+    r"(?:one|thing|task|event|reminder|entry)(?:\s+I\s+(?:just\s+)?(?:added|made|created|set))?))?"
+    r"(?:\s+please)?\W*$",
+    re.IGNORECASE,
+)
 ALIKE = 0.45  # how much of the name must be right. "Knows it" is still Nozick
 # "make it", "change the time to", "call it". Only what follows matters.
 _IT = r"(?:it|this|that|the\s+(?:time|date|day|title|name|task))"
@@ -34,18 +47,40 @@ TOO_EARLY = "That reminder is too early for a task that repeats."
 SAME = "Sametitle"
 
 
-def after_edit(text: str, name: str) -> str | None:
+def after_edit(text: str, name: str, awake: bool = False) -> str | None:
     """What was said after "Nozick, edit". None if that wasn't said.
 
-    There may be other words before it. The name may be missing, if it was the wake word.
+    There may be other words before it. The name may be missing, if it was the wake word. awake
+    means that the wake word came just before this.
     """
-    last = _letters(name.split()[-1])
     for match in EDIT.finditer(text):
-        before = text[: match.start()].split()
-        said = [_letters("".join(before[-count:])) for count in (1, 2)]
-        if not before or max(SequenceMatcher(None, s, last).ratio() for s in said) >= ALIKE:
+        before = text[: match.start()]
+        if not before.strip() or _ends_with_name(before, name):
             return text[match.end() :].strip()
-    return None
+    cut_short = CUT_SHORT.match(text) if awake else None
+    return text[cut_short.end() :].strip() if cut_short else None
+
+
+def wants_removal(text: str, name: str, awake: bool) -> bool:
+    """Whether it was "Nozick, remove the last task". "Edit" may come before it.
+
+    Without the name it only counts when awake, or other talk could delete something.
+    """
+    match = REMOVE.search(text)
+    if match is None:
+        return False
+    before = text[: match.start()]
+    if awake:
+        before = CUT_SHORT.sub("", before)
+    before = re.sub(rf"(?:{EDIT.pattern}|\bplease\b\W*)+$", "", before, flags=re.IGNORECASE)
+    return _ends_with_name(before, name) if re.search(r"\w", before) else awake
+
+
+def _ends_with_name(text: str, name: str) -> bool:
+    """The speech model often writes the name a little differently, or as two words."""
+    words, last = text.split(), _letters(name.split()[-1])
+    said = [_letters("".join(words[-count:])) for count in (1, 2)]
+    return max(SequenceMatcher(None, s, last).ratio() for s in said) >= ALIKE
 
 
 def _letters(text: str) -> str:

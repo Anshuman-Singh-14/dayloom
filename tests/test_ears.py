@@ -231,7 +231,7 @@ def added(listening):
 
 def test_edit_changes_the_task_while_its_popup_shows(added):
     pc = added
-    assert pc.note().body.endswith("Say “Nozick, edit” to change it")
+    assert pc.note().body.endswith("Say “Nozick, edit” or “Nozick, remove it”")
     pc.sound.on_sound("Nozic, edit at 6 p.m.")
     until(lambda: pc.note().title == "Changed: DBMS lab")
     assert pc.due() == "18:00"
@@ -243,6 +243,36 @@ def test_edit_changes_the_task_while_its_popup_shows(added):
     assert len(pc.store.list_tasks()) == 1
 
 
+def titles(pc):
+    return [task.title for task in pc.store.list_tasks()]
+
+
+def test_removes_the_task_in_the_popup_and_can_undo_that(added):
+    pc = added
+    pc.sound.on_sound("You can remove it.")  # other talk
+    pc.sound.on_sound("Nozick, remove it.")
+    until(lambda: pc.note().title == "Removed: DBMS lab")
+    assert titles(pc) == []
+
+    [undo] = pc.note().buttons
+    assert handle_click(undo.value, pc.store, datetime.now(UTC))
+    assert titles(pc) == ["DBMS lab"]
+
+
+def test_removes_the_last_task_without_a_popup(added):
+    pc = added
+    say(pc, "Buy milk tomorrow")
+    until(lambda: pc.note().title == "Added: Buy milk")
+    pc.popups.clear_note()
+
+    say(pc, "it delete the last task")  # how "edit, delete the last task" was once heard
+    until(lambda: pc.note() and pc.note().title == "Removed: Buy milk")
+    say(pc, "Remove the last task")
+    until(lambda: pc.note().title == "Removed: DBMS lab")
+    say(pc, "Remove the last task")
+    until(lambda: pc.note().title == "Nothing was removed")
+
+
 def test_edit_on_its_own_asks_what_should_change(added):
     pc = added
     pc.sound.on_sound("Nozick, edit.")
@@ -252,6 +282,11 @@ def test_edit_on_its_own_asks_what_should_change(added):
     pc.sound.on_sound("At 6 pm")
     until(lambda: pc.note().title == "Changed: DBMS lab")
     assert pc.due() == "18:00"
+
+    pc.sound.on_sound("Nozick, edit.")
+    until(lambda: pc.note().title == "What should change?")
+    pc.sound.on_sound("Delete it")  # as an answer, it doesn't need the name
+    until(lambda: pc.note().title == "Removed: DBMS lab")
 
 
 def test_other_talk_is_ignored(added):

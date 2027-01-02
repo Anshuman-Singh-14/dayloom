@@ -7,7 +7,7 @@ import pytest
 from earshot import Utterance
 
 from dayloom.commands import CommandProblem, describe, run_command
-from dayloom.edits import after_edit, edit
+from dayloom.edits import after_edit, edit, wants_removal
 from dayloom.models import TaskChange
 from dayloom.settings import Settings
 from dayloom.store import Store
@@ -114,6 +114,53 @@ def test_a_deleted_task_cannot_be_changed(tmp_path):
 )
 def test_the_name_comes_before_edit(text, name, rest):
     assert after_edit(text, name) == rest
+
+
+def test_edit_can_be_cut_short_after_the_wake_word():
+    assert after_edit("It at 6 pm", "Hey Max", awake=True) == "at 6 pm"
+    assert after_edit("It at 6 pm", "Hey Max") is None
+    assert after_edit("It's mom's birthday tomorrow", "Hey Max", awake=True) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Remove the last task.",
+        "it delete the last task",
+        "Edit, remove the last task.",
+        "Edit. Please delete it.",
+        "Heymax, edit, remove the last task",
+        "Remove",
+        "Delete that task please",
+        "Cancel the last reminder.",
+        "Remove the task I just added",
+    ],
+)
+def test_wants_removal_after_the_wake_word(text):
+    assert wants_removal(text, "heymax", awake=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Remove the old files tomorrow",
+        "Cancel the gym membership",
+        "Delete the photos",
+        "Cancel my dentist appointment at 5 pm",
+        "Ask dad to remove it",
+        "Buy milk",
+        "",
+    ],
+)
+def test_other_sentences_are_still_tasks(text):
+    assert not wants_removal(text, "heymax", awake=True)
+
+
+def test_without_the_wake_word_the_name_is_needed():
+    assert wants_removal("Nozic, remove it.", "Hey Nozick", awake=False)
+    assert wants_removal("Nozick, edit, delete it.", "Hey Nozick", awake=False)
+    assert not wants_removal("Remove it.", "Hey Nozick", awake=False)
+    assert not wants_removal("You should delete that", "Hey Nozick", awake=False)
 
 
 def test_an_edit_with_only_small_words_is_refused(change):

@@ -105,6 +105,9 @@ added. A popup shows it for 15 seconds, with **Undo**.
 - **To correct a task,** say "Nozick, edit" while its popup is showing, and then what should change:
   "at 6 pm", "tomorrow", "call it os lab" or "remind me 1 hour before". The rest stays the same. A
   sentence you begin before the popup goes away still counts.
+- **To remove a task you didn't want,** say "Nozick, remove it" while its popup is showing. Later, say
+  "Hey Nozick, remove the last task": that is the one you added last. A popup shows what was removed,
+  with **Undo**.
 - **If it misses you,** choose **Teach it my voice** and say the name 5 times. It writes down how the
   name sounds in your voice, and listens for that too. The recordings are then thrown away.
 - **To use another name,** choose **Change** and type it, or record it 5 times. Two words work best,

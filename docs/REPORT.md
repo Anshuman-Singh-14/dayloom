@@ -195,6 +195,8 @@ flowchart TD
 - **Learning a voice** works the same way. The user says the name 5 times, and Dayloom adds the
   spellings the model heard. The recordings are then thrown away.
 - **"Nozick, edit"** only works while the popup about the task is showing. Other talk is ignored.
+- **"Hey Nozick, remove the last task"** works at any time. Only a whole sentence like that removes
+  something, so "remove the old files tomorrow" is still a task.
 
 ### 4.5 Telegram
 
@@ -348,13 +350,13 @@ doesn't protect against those.
 
 | Part | Automatic tests |
 |---|---|
-| dayloom | 331 |
+| dayloom | 354 |
 | dayloom's page | 27 |
 | switchboard | 182 |
 | earshot | 28 |
 | pingpost | 11 |
 | frostpane | 22 |
-| **Total** | **601** |
+| **Total** | **624** |
 
 - **GitHub runs the tests** of each repository after every push. Dayloom's run on a clean Windows
   machine, with the modules' published versions.
@@ -394,7 +396,7 @@ their names on PyPI may belong to someone else.
 | 1.0.0 | Start and end times, timers and alarms, the fixes from the full review, this documentation |
 | 1.1.0 | The fleur-de-lis: a new icon in every size, and a symbol for Nozick |
 | 1.2.0 | A wake word without blind spots, a reminder time for one event, a weekly look for updates, the glass as its own module |
-| 1.2.1 | It no longer wakes up at "hear the music" after learning "hey music", and one misheard word can't become the name |
+| 1.3.0 | "Nozick, remove the last task". It no longer wakes up at "hear the music" after learning "hey music", and one misheard word can't become the name |
 
 ## 10. Problems and what they taught
 
